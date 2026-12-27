@@ -53,6 +53,23 @@ describe('peta dan AI', () => {
     const g = sedia(); expect(g.h('JARAK', { dari: 'A', hentian: ['B'], ke: 'C' }).laluan[0]).toMatchObject({ meter: 20001, minit: 20 })
     expect(g.h('JARAK', { dari: '', ke: 'C' }).status).toBe('ralat'); expect(g.h('PETA', { garis: 'abcd', titik: [[3, 101], [3.1, 101.1]] }).jenis).toBe('image/png')
   })
+  it('titik lalu tak jadi hentian', () => {
+    const g = sedia(), a = g.h('JARAK', { dari: 'A', hentian: ['B'], ke: 'C', lalu: [{ pada: 0, lat: 3.02, lng: 101.2 }, { pada: 1, lat: 3.04, lng: 101.3 }] }).laluan[0]
+    expect(a.meter).toBe(40006); expect(a.titik).toHaveLength(3); expect(a.alamat).toHaveLength(3)
+    expect(g.h('JARAK', { dari: 'A', ke: 'C', lalu: [{ pada: 0, lat: 'x', lng: 1 }] }).status).toBe('ralat')
+  })
+  it('cari tempat, pautan dan peta asas', () => {
+    const g = sedia(); let diminta: string[] = []
+    expect(g.h('CARI', { q: 'Shah Alam' }).tempat).toEqual([{ alamat: 'Alamat Shah Alam', lat: 3.05, lng: 101.5 }])
+    expect(g.h('CARI', { q: '3.1, 101.6' }).tempat[0]).toMatchObject({ lat: 3.1, lng: 101.6 })
+    g.ctx.UrlFetchApp.fetch = (u: string) => { diminta.push(u); return { getHeaders: () => ({ Location: 'https://www.google.com/maps/place/Klinik+Contoh/@3.0,101.0,17z/data=!3d3.123456!4d101.654321' }) } }
+    expect(g.h('CARI', { q: 'https://maps.app.goo.gl/abc' }).tempat[0]).toMatchObject({ lat: 3.123456, lng: 101.654321, alamat: expect.stringContaining('Klinik Contoh') }); expect(diminta).toHaveLength(1)
+    diminta = []; for (const q of ['https://jahat.example/maps', 'http://maps.app.goo.gl/x', 'https://maps.app.goo.gl.jahat.example/x', 'https://google.com/url?q=x']) expect(g.h('CARI', { q }).status).toBe('ralat'); expect(diminta).toEqual([])
+    g.ctx.UrlFetchApp.fetch = (u: string) => { diminta.push(u); return { getHeaders: () => ({ Location: 'http://169.254.169.254/' }) } }
+    expect(g.h('CARI', { q: 'https://maps.app.goo.gl/abc' }).status).toBe('ralat'); expect(diminta).toHaveLength(1)
+    expect(g.h('PETA_ASAS', { pusat: [3, 101], zum: 12 }).jenis).toBe('image/png'); expect(g.h('PETA_ASAS', { pusat: [3, 101], zum: 40 }).status).toBe('ralat')
+    expect(g.hantar({ tindakan: 'CARI', q: 'Shah Alam' }).status).toBe('sesi')
+  })
   it('AI: nilai yang tiada dalam teks dibuang, emel ditapis, ralat mesra', () => {
     let dihantar = ''
     const g = sedia({ deepseek: (b: any) => { dihantar = b.messages[1].content; return [200, JSON.stringify({ kategori: 'makan', kedai: 'Warung', tarikh: '2026-01-05', jumlah: '99.00', jenisMakan: 'Brunch', kelulusan: 'ya' })] } })

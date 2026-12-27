@@ -1,11 +1,12 @@
-import type { Ringkas, Tetapan, Tuntutan } from './model'
-import { tetapanKosong } from './model'
+import type { Lalu, Ringkas, Tetapan, Tuntutan } from './model'
+import { lengkapTetapan } from './model'
 import { laluanTempatan, type CadanganBorang, type CadanganResit } from './ai'
 import { tekaResit } from './bacaResit'
 import { nilai } from './wang'
 import { contohDemo } from './demo'
 
 export interface LaluanGoogle { melalui: string; meter: number; minit: number; garis: string; titik: [number, number][]; alamat: string[] }
+export interface TempatGoogle { alamat: string; lat: number; lng: number }
 export interface HasilAi { isi: CadanganBorang; resit: CadanganResit; semak: { catatan: string[] } }
 export interface Stor {
   demo: boolean
@@ -17,7 +18,9 @@ export interface Stor {
   failSimpan(id: string, b: Blob, nama: string): Promise<string>
   failBaca(id: string, fail: string): Promise<Blob>
   failPadam(id: string, fail: string): Promise<void>
-  jarak(dari: string, hentian: string[], ke: string): Promise<{ semakPada: string; laluan: LaluanGoogle[] }>
+  cari(q: string): Promise<TempatGoogle[]>
+  petaAsas(pusat: [number, number], zum: number): Promise<Blob>
+  jarak(dari: string, hentian: string[], ke: string, lalu?: Lalu[]): Promise<{ semakPada: string; laluan: LaluanGoogle[] }>
   peta(l: LaluanGoogle): Promise<Blob>
   ai<M extends keyof HasilAi>(mod: M, teks: string): Promise<HasilAi[M]>
   keluar(): Promise<void>
@@ -38,7 +41,7 @@ async function panggil(tindakan: string, isi: object = {}): Promise<any> {
     const r = await fetch(dapatUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...isi, tindakan, token: sessionStorage.getItem(K_SESI) }), referrerPolicy: 'no-referrer', credentials: 'omit' })
     j = await r.json()
   } catch { throw new RalatStor('Tak dapat hubungi pelayan. Semak internet dan URL Apps Script.', 'rangkaian') }
-  if (j.status !== 'ok') { if (j.status === 'sesi') sessionStorage.removeItem(K_SESI); throw new RalatStor(j.mesej ?? 'Ralat pelayan.', j.status) }
+  if (j.status !== 'ok') { if (j.status === 'sesi') sessionStorage.removeItem(K_SESI); if (j.mesej === 'Tindakan tidak dikenali.') throw new RalatStor('Backend anda versi lama. Tampal Code.gs terkini dalam Apps Script, kemudian Deploy > Manage deployments > Edit > New version.'); throw new RalatStor(j.mesej ?? 'Ralat pelayan.', j.status) }
   return j
 }
 export async function masuk(id: string, kata: string) { sessionStorage.setItem(K_SESI, (await panggil('MASUK', { id, kata })).token) }
@@ -52,7 +55,7 @@ export function storGas(): Stor {
   const ingat = new Map<string, Blob>() // dalam memori sahaja; hilang bila log keluar
   return {
     demo: false,
-    async data() { const j = await panggil('DATA'); return { tetapan: { ...tetapanKosong(), ...j.tetapan }, ai: j.ai, senarai: j.senarai } },
+    async data() { const j = await panggil('DATA'); return { tetapan: lengkapTetapan(j.tetapan), ai: j.ai, senarai: j.senarai } },
     async baca(id) { return (await panggil('BACA', { id })).tuntutan },
     simpan: (t, r) => panggil('SIMPAN', { tuntutan: t, ringkas: { status: r.status, jumlah: r.jumlah } }),
     async padam(id) { await panggil('PADAM', { id }) },
@@ -60,7 +63,9 @@ export function storGas(): Stor {
     async failSimpan(id, b, nama) { const f = (await panggil('FAIL_SIMPAN', { id, nama, jenis: b.type, data: await ke64(b) })).fail; ingat.set(f, b); return f },
     async failBaca(id, fail) { let b = ingat.get(fail); if (!b) { const j = await panggil('FAIL_BACA', { id, fail }); b = dari64(j.data, j.jenis); ingat.set(fail, b) } return b },
     async failPadam(id, fail) { ingat.delete(fail); await panggil('FAIL_PADAM', { id, fail }) },
-    jarak: (dari, hentian, ke) => panggil('JARAK', { dari, hentian, ke }),
+    async cari(q) { return (await panggil('CARI', { q })).tempat },
+    async petaAsas(pusat, zum) { const j = await panggil('PETA_ASAS', { pusat, zum }); return dari64(j.data, j.jenis) },
+    jarak: (dari, hentian, ke, lalu = []) => panggil('JARAK', { dari, hentian, ke, lalu }),
     async peta(l) { const j = await panggil('PETA', { garis: l.garis, titik: l.titik }); return dari64(j.data, j.jenis) },
     async ai(mod, teks) { return (await panggil('AI', { mod, teks })).hasil },
     async keluar() { ingat.clear(); try { await panggil('KELUAR') } finally { sessionStorage.removeItem(K_SESI) } },
@@ -81,7 +86,7 @@ export async function storDemo(): Promise<Stor> {
   const tiada = async (): Promise<never> => { throw new RalatStor('Google Maps tidak aktif dalam mod demo. Isi km sendiri dan muat naik gambar peta.') }
   return {
     demo: true,
-    async data() { return { tetapan: await buat('s', 'readonly', o => o.get('tetapan')), ai: true, senarai: (await buat('t', 'readonly', o => o.getAll())).map((x: any) => x.r) } },
+    async data() { return { tetapan: lengkapTetapan(await buat('s', 'readonly', o => o.get('tetapan'))), ai: true, senarai: (await buat('t', 'readonly', o => o.getAll())).map((x: any) => x.r) } },
     async baca(id) { return (await buat('t', 'readonly', o => o.get(id))).t },
     async simpan(t, r) { const n = { versi: t.versi + 1, dikemas: new Date().toISOString() }; await buat('t', 'readwrite', o => o.put({ t: { ...t, ...n }, r: { ...r, ...n } }, t.id)); return n },
     async padam(id) { await buat('t', 'readwrite', o => o.delete(id)) },
@@ -89,7 +94,7 @@ export async function storDemo(): Promise<Stor> {
     async failSimpan(_, b) { const id = crypto.randomUUID(); await buat('f', 'readwrite', o => o.put(b, id)); return id },
     async failBaca(_, f) { const b = await buat('f', 'readonly', o => o.get(f)); if (!b) throw new RalatStor('Fail tak dijumpai.'); return b },
     async failPadam(_, f) { await buat('f', 'readwrite', o => o.delete(f)) },
-    jarak: tiada, peta: tiada,
+    cari: tiada, petaAsas: tiada, jarak: tiada, peta: tiada,
     // Simulasi: peraturan mudah pada peranti, bukan DeepSeek
     async ai(mod, teks): Promise<any> {
       if (mod === 'isi') { const m = /(?:tujuan|untuk|sebab)\s*:?\s*([^.\n]+)/i.exec(teks); return { tujuan: m?.[1].trim(), laluan: laluanTempatan(teks) } }

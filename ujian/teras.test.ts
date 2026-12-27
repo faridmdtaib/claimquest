@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { keSen, keMeter, keKadar, nilaiJarak, rm, km, teksKadar } from '../src/lib/wang'
 import { barisBorang, duplikasi, idBaru, jumlah, padanTol, semak, status, tetapanKosong, tuntutanBaru, pautanMaps, type Tuntutan } from '../src/lib/model'
+import { bacaLL, dariDunia, dunia, muatkan, nyahkod, sisipLalu } from '../src/lib/geo'
+import { cariAlamat, isiDariProfil, lengkapTetapan, profilLengkap } from '../src/lib/model'
 import { tekaResit, cariTarikh } from '../src/lib/bacaResit'
 import { laluanTempatan, tapis } from '../src/lib/ai'
 import { bacaMuka, ialahTol, type Sel } from '../src/lib/tng'
@@ -68,6 +70,28 @@ describe('resit', () => {
     expect(tekaResit('')).toMatchObject({ sen: 0, tarikh: '', kedai: '' })
   })
   it('tarikh', () => { expect(cariTarikh('32/01/2026 5 Dis 2026')).toBe('2026-12-05'); expect(cariTarikh('5-1-26')).toBe('2026-01-05') })
+})
+describe('geo', () => {
+  it('polyline dan unjuran', () => {
+    expect(nyahkod('_p~iF~ps|U_ulLnnqC_mqNvxq`@')).toEqual([[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]])
+    const p = dariDunia(dunia([3.07, 101.52], 14), 14); expect(p[0]).toBeCloseTo(3.07, 8); expect(p[1]).toBeCloseTo(101.52, 8)
+    const m = muatkan([[3, 101], [3.2, 101.7]]); for (const q of [[3, 101], [3.2, 101.7]] as const) expect(Math.abs(dunia([q[0], q[1]], m.zum)[0] - dunia(m.pusat, m.zum)[0])).toBeLessThan(320)
+    expect(bacaLL('3.1, 101.5')).toEqual([3.1, 101.5]); expect(bacaLL('Jalan 3')).toBeNull()
+  })
+  it('titik lalu disisip ikut turutan laluan', () => {
+    const g: [number, number][] = [[3, 101], [3, 101.1], [3, 101.2], [3, 101.3]], h: [number, number][] = [[3, 101.15]]
+    let l = sisipLalu([3.01, 101.25], g, h, []); expect(l[0].pada).toBe(1)
+    l = sisipLalu([3.01, 101.05], g, h, l); expect(l.map(x => x.pada)).toEqual([0, 1])
+    l = sisipLalu([3.01, 101.2], g, h, l); expect(l.map(x => x.lng)).toEqual([101.05, 101.2, 101.25])
+  })
+})
+describe('profil', () => {
+  it('tetapan lama dinaik taraf dan tuntutan kosong diisi', () => {
+    const s = lengkapTetapan({ nama: 'A', idPekerja: '1', kenderaan: { jenis: 'Own Vehicle', plat: 'ABC1', model: 'X' }, lokasi: [{ nama: 'HQ', alamat: 'a' }, { nama: 'Rumah', alamat: 'b', koordinat: '3.1,101.5' }] })
+    expect(s.garaj).toHaveLength(1); expect(s.lokasi.map(l => l.jenis)).toEqual(['pejabat', 'rumah']); expect(profilLengkap(s)).toBe(true); expect(profilLengkap(lengkapTetapan(null))).toBe(false)
+    expect(cariAlamat('rumah', s)).toBe('3.1,101.5'); expect(cariAlamat('HQ', s)).toBe('a')
+    const t = tuntutanBaru(lengkapTetapan(null)); expect(isiDariProfil(t, s)).toBe(true); expect(t.borang.nama).toBe('A'); expect(t.kenderaan.plat).toBe('ABC1'); t.borang.nama = 'B'; expect(isiDariProfil(t, s)).toBe(false); expect(t.borang.nama).toBe('B')
+  })
 })
 describe('AI', () => {
   it('tapis maklumat peribadi', () => {

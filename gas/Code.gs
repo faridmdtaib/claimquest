@@ -3,12 +3,12 @@
  * Satu akaun pemilik. Data dan resit duduk dalam Google Drive pemilik, tak pernah dikongsi melalui pautan.
  * Rahsia (hash kata laluan, API key DeepSeek) duduk dalam Script Properties, bukan dalam kod atau Sheet.
  */
-var VERSI = "1.0";
+var VERSI = "1.1";
 var TAB = "TUNTUTAN";
 var KEPALA = ["ID", "TARIKH", "TUJUAN", "STATUS", "JUMLAH (RM)", "ARKIB", "VERSI", "KEMAS KINI", "FOLDER"];
 var JAM_SESI = 6, MAKS_GAGAL = 5, MINIT_KUNCI = 15, PUSINGAN = 1500;
 var MAKS_FAIL = 8 * 1024 * 1024, MAKS_JSON = 2 * 1024 * 1024;
-var AI_URL = "https://api.deepseek.com/chat/completions", AI_MODEL = "deepseek-flash", AI_HAD = 60, AI_TEKS = 6000, PETA_HAD = 60;
+var AI_URL = "https://api.deepseek.com/chat/completions", AI_MODEL = "deepseek-flash", AI_HAD = 60, AI_TEKS = 6000, PETA_HAD = 200;
 
 /* ===== MENU DALAM SHEET ===== */
 function onOpen() {
@@ -76,7 +76,7 @@ function gagal_(mesej, kod) { var e = new Error(mesej); e.pengguna = mesej; e.ko
 function sifat_() { return PropertiesService.getScriptProperties(); }
 function cache_() { return CacheService.getScriptCache(); }
 
-var TINDAKAN = { DATA: data_, BACA: baca_, FAIL_BACA: failBaca_, JARAK: jarak_, PETA: peta_, AI: aiTindakan_ };
+var TINDAKAN = { DATA: data_, BACA: baca_, FAIL_BACA: failBaca_, JARAK: jarak_, PETA: peta_, PETA_ASAS: petaAsas_, CARI: cariTempat_, AI: aiTindakan_ };
 var TULIS = { SIMPAN: simpan_, PADAM: padam_, TETAPAN: tetapan_, FAIL_SIMPAN: failSimpan_, FAIL_PADAM: failPadam_ };
 function laluan_(p) {
   var t = String(p.tindakan || "");
@@ -225,9 +225,17 @@ function tempat_(s) { s = String(s || "").trim(); if (!s || s.length > 300) thro
 function jarak_(p) {
   var hentian = Array.isArray(p.hentian) ? p.hentian.map(tempat_) : [];
   if (hentian.length > 8) throw gagal_("Had 8 hentian.");
+  // Titik "lalu jalan ini" diselit antara hentian; ia tak jadi hentian dalam borang atau peta.
+  var lalu = Array.isArray(p.lalu) ? p.lalu : [], turutan = [];
+  if (lalu.length > 6) throw gagal_("Had 6 titik laluan.");
+  lalu = lalu.map(function (x) { x = x || {}; return { pada: Number(x.pada) || 0, titik: titik_([x.lat, x.lng]).join(",") }; });
+  for (var n = 0; n <= hentian.length; n++) {
+    lalu.forEach(function (x) { if (x.pada === n || n === hentian.length && x.pada > n) turutan.push({ s: x.titik, lalu: true }); });
+    if (n < hentian.length) turutan.push({ s: hentian[n], lalu: false });
+  }
   var f = Maps.newDirectionFinder().setOrigin(tempat_(p.dari)).setDestination(tempat_(p.ke)).setMode(Maps.DirectionFinder.Mode.DRIVING).setRegion("my").setLanguage("ms");
-  hentian.forEach(function (h) { f.addWaypoint(h); });
-  if (!hentian.length) f.setAlternatives(true);
+  turutan.forEach(function (h) { f.addWaypoint(h.s); });
+  if (!turutan.length) f.setAlternatives(true);
   had_("peta", PETA_HAD);
   var r;
   try { r = f.getDirections(); } catch (e) { console.error("Maps: " + e); throw gagal_("Google Maps tak dapat dihubungi. Isi jarak sendiri atau cuba lagi."); }
@@ -235,11 +243,56 @@ function jarak_(p) {
   return {
     semakPada: new Date().toISOString(),
     laluan: r.routes.slice(0, 4).map(function (x) {
-      var m = 0, s = 0; x.legs.forEach(function (l) { m += l.distance.value; s += l.duration.value; });
-      var titik = [x.legs[0].start_location].concat(x.legs.map(function (l) { return l.end_location; }));
-      return { melalui: x.summary || "", meter: m, minit: Math.round(s / 60), garis: x.overview_polyline.points, titik: titik.map(function (t) { return [t.lat, t.lng]; }), alamat: [x.legs[0].start_address].concat(x.legs.map(function (l) { return l.end_address; })) };
+      var m = 0, s = 0, kaki = x.legs.filter(function (l, i) { return !turutan[i] || !turutan[i].lalu; }); x.legs.forEach(function (l) { m += l.distance.value; s += l.duration.value; });
+      var titik = [x.legs[0].start_location].concat(kaki.map(function (l) { return l.end_location; }));
+      return { melalui: x.summary || "", meter: m, minit: Math.round(s / 60), garis: x.overview_polyline.points, titik: titik.map(function (t) { return [t.lat, t.lng]; }), alamat: [x.legs[0].start_address].concat(kaki.map(function (l) { return l.end_address; })) };
     })
   };
+}
+function titik_(t) {
+  var a = Number(t && t[0]), b = Number(t && t[1]);
+  if (!t || t[0] == null || t[1] == null || !isFinite(a) || !isFinite(b) || Math.abs(a) > 85 || Math.abs(b) > 180) throw gagal_("Koordinat tidak sah.");
+  return [a, b];
+}
+/** Peta kosong untuk dipapar dalam app; garisan dan pin dilukis di browser. */
+function petaAsas_(p) {
+  var t = titik_(p.pusat), z = Math.round(Number(p.zum));
+  if (!(z >= 3 && z <= 19)) throw gagal_("Zum tidak sah.");
+  had_("peta", PETA_HAD);
+  try { return { jenis: "image/png", data: Utilities.base64Encode(Maps.newStaticMap().setSize(640, 640).setLanguage("ms").setFormat(Maps.StaticMap.Format.PNG).setCenter(t[0], t[1]).setZoom(z).getBlob().getBytes()) }; }
+  catch (e) { console.error("Peta: " + e); throw gagal_("Peta tak dapat dimuatkan."); }
+}
+/** Cari dengan alamat, nama, "lat,lng" atau pautan Google Maps yang ditampal. */
+function cariTempat_(p) {
+  var q = String(p.q || "").trim(), had = /^https?:\/\//i.test(q) ? 3000 : 300;
+  if (q.length < 3 || q.length > had) throw gagal_("Taip alamat atau nama tempat.");
+  had_("peta", PETA_HAD);
+  var nama = "", ll = null;
+  if (had === 3000) {
+    q = bukaPautan_(q);
+    var m = /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(q) || /[?&](?:q|query|ll|destination)=(-?\d+\.\d+)(?:,|%2C)\+?(-?\d+\.\d+)/i.exec(q) || /\/maps\/search\/(-?\d+\.\d+),\+?(-?\d+\.\d+)/.exec(q);
+    var n = /\/maps\/place\/([^\/@?]+)/.exec(q) || /[?&](?:q|query)=([^&]+)/.exec(q), at = /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(q);
+    try { nama = n ? decodeURIComponent(n[1].replace(/\+/g, " ")).slice(0, 200) : ""; } catch (e) { nama = ""; }
+    if (m) ll = titik_([m[1], m[2]]); else if (!nama && at) ll = titik_([at[1], at[2]]);
+    if (!ll && !nama) throw gagal_("Lokasi tak dijumpai dalam pautan itu. Guna pautan Kongsi bagi satu tempat.");
+    if (!ll) q = nama;
+  } else { var k = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(q); if (k) ll = titik_([k[1], k[2]]); }
+  var g = Maps.newGeocoder().setRegion("my").setLanguage("ms"), r;
+  try { r = ll ? g.reverseGeocode(ll[0], ll[1]) : g.geocode(q); } catch (e) { console.error("Geocoder: " + e); if (!ll) throw gagal_("Google Maps tak dapat dihubungi. Cuba lagi."); }
+  var h = (r && r.results) || [];
+  if (ll) { var a = h.length ? h[0].formatted_address : ll.join(","); return { tempat: [{ alamat: nama && !/^-?\d/.test(nama) && a.indexOf(nama) < 0 ? nama + ", " + a : a, lat: ll[0], lng: ll[1] }] }; }
+  return { tempat: h.slice(0, 5).map(function (x) { return { alamat: x.formatted_address, lat: x.geometry.location.lat, lng: x.geometry.location.lng }; }) };
+}
+/** Ikut pautan pendek Google Maps sahaja; hos lain tak dibuka. */
+function bukaPautan_(u) {
+  for (var i = 0; i < 4; i++) {
+    var h = /^https:\/\/([a-z0-9.-]+)(\/[^\s]*)?$/i.exec(u), hos = h ? h[1].toLowerCase() : "", laluan = h && h[2] || "";
+    if (/^((www|maps)\.)?google\.(com|com\.my)$/.test(hos) && (hos.indexOf("maps.") === 0 || laluan.indexOf("/maps") === 0)) return u;
+    if (hos !== "maps.app.goo.gl" && !(hos === "goo.gl" && laluan.indexOf("/maps/") === 0)) break;
+    var r; try { r = UrlFetchApp.fetch(u, { followRedirects: false, muteHttpExceptions: true }).getHeaders(); } catch (e) { throw gagal_("Pautan tak dapat dibuka. Cari alamat sebaliknya."); }
+    u = String(r.Location || r.location || "");
+  }
+  throw gagal_("Pautan itu bukan pautan Google Maps.");
 }
 function peta_(p) {
   var garis = String(p.garis || ""), titik = p.titik;

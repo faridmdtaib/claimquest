@@ -21,7 +21,7 @@ Dashboard tuntutan perjalanan untuk seorang pengguna: isi borang, kira mileage, 
    - Who has access: **Anyone**. Laman perlu boleh menghubungi backend; setiap permintaan data masih memerlukan log masuk.
 6. Salin URL yang berakhir dengan `/exec`.
 
-Bila `Code.gs` berubah: **Deploy > Manage deployments > Edit > Version: New version > Deploy**. URL kekal sama.
+Bila `Code.gs` berubah: tampal kod baharu, simpan, kemudian **Deploy > Manage deployments > Edit > Version: New version > Deploy**. URL kekal sama.
 
 ## 2. Terbitkan laman
 
@@ -31,14 +31,16 @@ Bila `Code.gs` berubah: **Deploy > Manage deployments > Edit > Version: New vers
 
 Pilihan: simpan URL itu sebagai **Settings > Secrets and variables > Actions > Variables** bernama `VITE_API_URL` supaya medan URL tak muncul langsung. Nilai ini jadi awam di dalam kod laman. Jangan sesekali letak API key atau kata laluan dalam nilai `VITE_`.
 
-## 3. Tetapan pertama
+## 3. Daftar profil (kali pertama)
 
-Dalam **Tetapan**, isi profil, kenderaan, kadar sekilometer (sahkan dengan syarikat) dan **Lokasi kegemaran**. Simpan alamat penuh untuk nama pendek seperti Rumah atau HQ supaya Google Maps mengira laluan yang betul.
+Lepas log masuk pertama, app akan pandu lima langkah: diri, kenderaan (boleh lebih daripada satu), rumah, pejabat, dan tempat biasa. Setiap langkah disimpan. Semuanya boleh diubah kemudian dalam **Profil saya**. Sahkan kadar sekilometer dengan syarikat.
+
+Tempat boleh dicari dengan alamat atau nama, ditetapkan dengan GPS semasa anda berada di situ, atau dengan menampal pautan **Kongsi** daripada Google Maps. Pin boleh dibetulkan atas peta. Borang mencetak nama pendek sahaja, contohnya Rumah atau HQ.
 
 ## Aliran kerja
 
 1. **Tuntutan baru**, kemudian isi sendiri atau **Isi dengan AI**. Setiap cadangan AI diterima atau ditolak satu demi satu.
-2. **Laluan**: kira km dengan Google Maps, pilih laluan, lampirkan peta. Tangkapan skrin Google Maps pun boleh dimuat naik.
+2. **Laluan**: ketik tempat berdaftar untuk Dari dan Ke, kemudian **Pilih laluan di peta**. Ketik garisan laluan yang diguna, atau ketik jalan yang dilalui supaya laluan dikira semula ikut situ. Km dan gambar peta diisi sendiri. Laluan yang kerap boleh disimpan sebagai **laluan biasa**. Tangkapan skrin Google Maps pun boleh dimuat naik.
 3. **Tol TNG**: pilih PDF, masukkan kata laluannya, tandakan transaksi untuk tuntutan.
 4. **Resit**: imbas dengan kamera atau pilih gambar/PDF. Semak jumlah yang dibaca; cetakan pudar boleh tersalah baca.
 5. **Eksport PDF**: betulkan apa yang belum lengkap, jana, kemudian **Simpan PDF** atau **Cetak**. Cetak pada A4, skala 100%.

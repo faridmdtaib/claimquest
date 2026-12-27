@@ -11,6 +11,7 @@ export interface Konteks {
   buangFail(f: string[]): void
   simpanTetapan(s: Tetapan): Promise<void>
   buka(id: string): Promise<void>; baharu(asal?: Tuntutan): Promise<void>; arkib(id: string, v: boolean): Promise<void>; padam(id: string): Promise<void>; salin(id: string): Promise<void>
+  daftar(): void
   pergi(h: Halaman): void
   mesej(s: string, undur?: () => void): void
   tanya(tajuk: string, isi: string, ya: string): Promise<boolean>

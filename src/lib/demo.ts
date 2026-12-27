@@ -6,7 +6,9 @@ export function contohDemo() {
   const tetapan: Tetapan = {
     nama: 'AHMAD FARIS BIN RAZAK', idPekerja: '0012', emel: 'faris@contoh.my', jabatan: 'OPERASI', pelulus: '', kadar: 5000,
     kenderaan: { jenis: 'Own Vehicle', plat: 'ABC1234', model: 'PERODUA MYVI' },
-    lokasi: [{ nama: 'HQ', alamat: 'Dataran Merdeka, Kuala Lumpur' }, { nama: 'Rumah', alamat: 'Taman Tasik Titiwangsa, Kuala Lumpur' }],
+    lokasi: [{ nama: 'Rumah', alamat: 'Taman Tasik Titiwangsa, Kuala Lumpur', jenis: 'rumah' }, { nama: 'HQ', alamat: 'Dataran Merdeka, Kuala Lumpur', jenis: 'pejabat' }, { nama: 'Putrajaya', alamat: 'Dataran Putra, Putrajaya', jenis: 'lain' }],
+    garaj: [{ jenis: 'Own Vehicle', plat: 'ABC1234', model: 'PERODUA MYVI' }, { jenis: 'Own Vehicle', plat: 'DEF5678', model: 'HONDA CITY' }],
+    laluanBiasa: [{ id: 'demo', dari: 'Rumah', hentian: [], ke: 'HQ', meter: 5200 }],
   }
   const t = tuntutanBaru(tetapan), tarikh = hariIni()
   t.borang.tujuan = 'Mesyuarat tapak dan lawatan pelanggan'

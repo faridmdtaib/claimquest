@@ -4,15 +4,20 @@ import { nilaiJarak, rm, km } from './wang'
 export type Arah = 'P' | 'B'
 export type Halaman = 'ringkasan' | 'tuntutan' | 'borang' | 'laluan' | 'tol' | 'resit' | 'eksport' | 'tetapan'
 export interface Kenderaan { jenis: string; plat: string; model: string }
-export interface Lokasi { nama: string; alamat: string }
-export interface Tetapan { nama: string; idPekerja: string; emel: string; jabatan: string; pelulus: string; kenderaan: Kenderaan; kadar: number; lokasi: Lokasi[] }
+export type JenisLokasi = 'rumah' | 'pejabat' | 'lain'
+/** koordinat "lat,lng" menang atas alamat bila ada, sebab pin lebih tepat. */
+export interface Lokasi { nama: string; alamat: string; jenis?: JenisLokasi; koordinat?: string }
+/** Titik "lalu jalan ini". pada = bilangan hentian sebelum titik ini. Tak dicetak dalam borang. */
+export interface Lalu { pada: number; lat: number; lng: number }
+export interface LaluanBiasa { id: string; dari: string; hentian: string[]; ke: string; lalu?: Lalu[]; meter: number }
+export interface Tetapan { nama: string; idPekerja: string; emel: string; jabatan: string; pelulus: string; kenderaan: Kenderaan; kadar: number; lokasi: Lokasi[]; garaj: Kenderaan[]; laluanBiasa: LaluanBiasa[] }
 export interface Borang {
   nama: string; idPekerja: string; emel: string; jabatan: string; tujuan: string; pelulus: string; tarikh: string
   tripHours: string; tripDates: string; hours: string; howSpent: string; tarikhTandatangan: string
 }
 export interface Laluan {
   id: string; tarikh: string; dari: string; hentian: string[]; ke: string; arah: Arah; meter: number
-  sumber: 'manual' | 'google'; googleMeter?: number; googleMinit?: number; melalui?: string; semakPada?: string
+  sumber: 'manual' | 'google'; googleMeter?: number; googleMinit?: number; melalui?: string; semakPada?: string; lalu?: Lalu[]
   peta?: string; petaSumber?: 'google' | 'muat naik'
 }
 export interface Tol { id: string; tarikh: string; masa: string; plaza: string; arah: Arah; sen: number; ref: string; penyata?: string; baris?: string }
@@ -35,7 +40,24 @@ export type Status = 'Draf' | 'Perlu semakan' | 'Sedia' | 'Dieksport'
 export interface Ringkas { id: string; tarikh: string; tujuan: string; status: Status; jumlah: number; arkib: boolean; versi: number; dikemas: string }
 
 export const idBaru = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('')
-export const tetapanKosong = (): Tetapan => ({ nama: '', idPekerja: '', emel: '', jabatan: '', pelulus: '', kenderaan: { jenis: 'Own Vehicle', plat: '', model: '' }, kadar: 5000, lokasi: [] })
+export const tetapanKosong = (): Tetapan => ({ nama: '', idPekerja: '', emel: '', jabatan: '', pelulus: '', kenderaan: { jenis: 'Own Vehicle', plat: '', model: '' }, kadar: 5000, lokasi: [], garaj: [], laluanBiasa: [] })
+/** Tetapan lama tiada garaj, jenis lokasi atau laluan biasa. */
+export function lengkapTetapan(s?: Partial<Tetapan> | null): Tetapan {
+  const x = { ...tetapanKosong(), ...s }
+  if (!x.garaj.length && x.kenderaan.plat.trim()) x.garaj = [{ ...x.kenderaan }]
+  if (!x.garaj.length) x.garaj = [{ jenis: 'Own Vehicle', plat: '', model: '' }]
+  const teka = (j: JenisLokasi, re: RegExp) => { if (!x.lokasi.some(l => l.jenis === j)) { const i = x.lokasi.findIndex(l => !l.jenis && re.test(l.nama.trim())); if (i >= 0) x.lokasi = x.lokasi.map((l, n) => n === i ? { ...l, jenis: j } : l) } }
+  teka('rumah', /^(rumah|home)$/i); teka('pejabat', /^(hq|pejabat|office)$/i)
+  return x
+}
+export const profilLengkap = (s: Tetapan) => !!s.nama.trim() && !!s.idPekerja.trim() && !!s.kenderaan.plat.trim() && s.lokasi.some(l => l.jenis === 'rumah')
+/** Isi medan yang masih kosong dalam tuntutan semasa bila profil baru didaftar. Pulang true kalau ada yang berubah. */
+export function isiDariProfil(t: Tuntutan, s: Tetapan): boolean {
+  let ubah = false
+  for (const k of ['nama', 'idPekerja', 'emel', 'jabatan', 'pelulus'] as const) if (!t.borang[k].trim() && s[k].trim()) { t.borang[k] = s[k]; ubah = true }
+  if (!t.kenderaan.plat.trim() && s.kenderaan.plat.trim()) { t.kenderaan = { ...s.kenderaan }; t.kadar = s.kadar; ubah = true }
+  return ubah
+}
 
 export function tuntutanBaru(s: Tetapan): Tuntutan {
   const kini = new Date().toISOString()
@@ -135,7 +157,8 @@ export function status(t: Tuntutan, s?: Tetapan): Status {
   return semak(t, s).length ? 'Perlu semakan' : 'Sedia'
 }
 export function cariAlamat(nama: string, s: Tetapan) {
-  return s.lokasi.find(l => l.alamat.trim() && l.nama.trim().toLowerCase() === nama.trim().toLowerCase())?.alamat
+  const l = s.lokasi.find(l => (l.koordinat || l.alamat.trim()) && l.nama.trim().toLowerCase() === nama.trim().toLowerCase())
+  return l && (l.koordinat || l.alamat)
 }
 export function pautanMaps(l: Laluan, s: Tetapan) {
   const al = (x: string) => cariAlamat(x, s) ?? x

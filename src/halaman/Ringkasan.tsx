@@ -1,6 +1,6 @@
 import { Camera, ChevronRight, FileInput, Plus, Share } from 'lucide-react'
 import { guna } from '../konteks'
-import { jumlah, semak, status, type Halaman, type Laluan } from '../lib/model'
+import { jumlah, profilLengkap, semak, status, type Halaman, type Laluan } from '../lib/model'
 import { cantik } from '../lib/tarikh'
 import { km, rm } from '../lib/wang'
 import { Ikon } from '../ui'
@@ -18,11 +18,12 @@ function Lakaran({ laluan }: { laluan: Laluan[] }) {
   </svg>
 }
 export function Ringkasan() {
-  const { t, tetapan, baharu, imbas, pergi, bantu } = guna(), J = jumlah(t), S = status(t, tetapan), isu = semak(t, tetapan)
+  const { t, tetapan, baharu, imbas, pergi, bantu, daftar } = guna(), J = jumlah(t), S = status(t, tetapan), isu = semak(t, tetapan)
   const utama = isu.find(i => i.tahap === 'ralat') ?? isu.find(i => i.mesej.includes('Resit')) ?? isu[0]
   const kad: [string, number, string, Halaman, string][] = [['Mileage', J.mileage, 'meter', 'laluan', 'mint'], ['Tol', J.tol, 'tol', 'tol', 'biru'], ['Makan', J.makan, 'makan', 'resit', 'coral'], ['Parking', J.parking, 'parking', 'resit', 'mint']]
   return <>
     <div className="kepala"><h1>Tuntutan saya</h1><button className="btn kuning" onClick={() => baharu().catch(() => {})}><Plus />Tuntutan baru</button></div>
+    {!profilLengkap(tetapan) && <div className="belon coral jemput"><span>Profil belum lengkap. Daftar diri, kenderaan, rumah dan pejabat sekali sahaja.</span><button className="btn kuning" onClick={daftar}>Daftar profil</button></div>}
     <section className="sepanduk"><img className="px" src={sepanduk} alt="" /><div><p><b>{cantik(t.borang.tarikh)}</b><span className={'pil s-' + S.replace(' ', '-').toLowerCase()}>{S}</span></p><strong>{rm(J.bersih)}</strong><p>{km(J.meter)} km <span aria-hidden="true">•</span> {t.laluan.length} laluan</p></div></section>
     <button className="btn kuning besar telefon" onClick={() => imbas({ kamera: true })}><Camera />Imbas resit</button>
     <div className="empat">{kad.map(([n, v, i, h, w]) => <a key={n} href={'#/' + h} className={'kad-kategori ' + w}><Ikon n={i} z={2} /><span>{n}<b>{rm(v)}</b></span><ChevronRight className="telefon" /></a>)}</div>
