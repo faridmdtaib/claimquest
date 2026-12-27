@@ -1,5 +1,6 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
+import { LineCapStyle, PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 import { barisBorang, jumlah, senResit, susunMakan, tajukLaluan, type Baris, type Tetapan, type Tuntutan } from './model'
+import { kotakTanda, laluanTanda, tandaSah } from './tanda'
 import { cantik, dmy } from './tarikh'
 import { km, nilai, rm } from './wang'
 
@@ -42,7 +43,7 @@ const X = LEBAR.reduce<number[]>((a, w) => [...a, a[a.length - 1] + w / 85.8 * J
 export const MUAT = { mileage: 4, tol: 5, parking: 4, makan: 6 }
 export const bilMukaBorang = (g: ReturnType<typeof barisBorang>) => Math.max(1, ...(Object.keys(MUAT) as (keyof typeof MUAT)[]).map(k => Math.ceil(g[k].length / MUAT[k])))
 
-function lukisBorang(doc: PDFDocument, f: F, t: Tuntutan) {
+function lukisBorang(doc: PDFDocument, f: F, t: Tuntutan, tanda?: string) {
   const g = barisBorang(t), n = bilMukaBorang(g), J = jumlah(t), B = t.borang, v = t.kenderaan
   for (let m = 0; m < n; m++) {
     const p = doc.addPage(A4); let y = 790
@@ -84,7 +85,9 @@ function lukisBorang(doc: PDFDocument, f: F, t: Tuntutan) {
     const kira = (label: string, s: string) => { kotak(0, 10, H, true); kotak(10, 11, H, true); tls(0, 10, H, label, { tebal: true, jajar: 'kanan' }); if (s) { tls(10, 11, H, 'RM'); tls(10, 11, H, s, { jajar: 'kanan' }) } y -= H }
     if (akhir) {
       kira('Subtotal', nilai(J.subtotal)); kira('Less amount paid by company ( Cash From Director )', t.bayaranSyarikat ? nilai(t.bayaranSyarikat) : ''); kira('Total amount owing to employee', nilai(J.bersih))
-      kotak(0, 8, 40); kotak(8, 11, 40); p.drawText('Signature', { x: X[0] + 3, y: y - 12, size: 9, font: f.n, color: HITAM }); p.drawText('Date   ' + dmy(B.tarikhTandatangan), { x: X[8] + 3, y: y - 12, size: 9, font: f.n, color: HITAM }); y -= 40
+      kotak(0, 8, 40); kotak(8, 11, 40); p.drawText('Signature', { x: X[0] + 3, y: y - 12, size: 9, font: f.n, color: HITAM }); p.drawText('Date   ' + dmy(B.tarikhTandatangan), { x: X[8] + 3, y: y - 12, size: 9, font: f.n, color: HITAM })
+      if (tandaSah(tanda)) { const k = kotakTanda(tanda), z = Math.min((X[8] - X[0] - 80) / k.w, 32 / k.h, .35); p.drawSvgPath(laluanTanda(tanda), { x: X[0] + 64 - k.x * z, y: y - 20 + (k.y + k.h / 2) * z, scale: z, borderColor: HITAM, borderWidth: 1.2 / z, borderLineCap: LineCapStyle.Round }) }
+      y -= 40
     } else kira('Continued on next page', '')
     p.drawText('( MILEAGE, P = PERGI , / B = BALIK )', { x: KIRI + 2, y: y - 14, size: 9.5, font: f.b, color: HITAM })
   }
@@ -104,7 +107,7 @@ async function tutupPenyata(b: Blob, kotak: Tuntutan['penyata'][0]['muka'][0]['k
 export async function binaPdf(t: Tuntutan, s: Tetapan, ambil: Ambil, o: { draf: boolean; kemajuan?: (i: number, n: number) => void }): Promise<Uint8Array> {
   const doc = await PDFDocument.create(), f: F = { n: await doc.embedFont(StandardFonts.Helvetica), b: await doc.embedFont(StandardFonts.HelveticaBold) }
   doc.setTitle(`Travel Expenses ${dmy(t.borang.tarikh)}`); doc.setAuthor(bersih(t.borang.nama)); doc.setCreator('ClaimQuest'); doc.setProducer('ClaimQuest')
-  lukisBorang(doc, f, t)
+  lukisBorang(doc, f, t, t.tanpaTanda ? undefined : s.tandatangan)
   const bukti = senaraiBukti(t)
   for (const [i, b] of bukti.entries()) {
     o.kemajuan?.(i, bukti.length)

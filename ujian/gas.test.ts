@@ -48,6 +48,12 @@ describe('storan', () => {
     const luar = g.ctx.DriveApp.createFolder('Rahsia').createFile('gaji.txt', 'x', 'text/plain'); expect(g.h('FAIL_BACA', { id: t.id, fail: luar.getId() }).status).toBe('ralat')
     expect(g.h('FAIL_PADAM', { id: t.id, fail: f }).status).toBe('ok'); expect(g.semua.get(f).buang).toBe(true)
   })
+  it('tandatangan disimpan berasingan dan boleh dibuang', () => {
+    const g = sedia(), s = { ...tetapanKosong(), nama: 'Ali' }, tt = Array(900).fill('100,200').join(' ')
+    expect(g.h('TETAPAN', { tetapan: { ...s, tandatangan: tt } }).status).toBe('ok'); expect(g.h('DATA').tetapan).toEqual({ ...s, tandatangan: tt })
+    for (const x of ['<svg>', 5, '1'.repeat(8001)]) expect(g.h('TETAPAN', { tetapan: { ...s, tandatangan: x } }).status).toBe('ralat')
+    expect(g.h('TETAPAN', { tetapan: { ...s, tandatangan: '' } }).status).toBe('ok'); expect(g.h('DATA').tetapan).toEqual(s)
+  })
   it('tetapan', () => { const g = sedia(), s = { ...tetapanKosong(), nama: 'Ali' }; expect(g.h('TETAPAN', { tetapan: s }).status).toBe('ok'); expect(g.h('DATA').tetapan).toEqual(s); expect(g.h('TETAPAN', { tetapan: [] }).status).toBe('ralat') })
 })
 describe('peta dan AI', () => {

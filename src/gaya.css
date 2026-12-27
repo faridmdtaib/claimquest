@@ -138,3 +138,6 @@ dialog { border: var(--garis); border-radius: 18px; background: var(--krim); col
 .gambar-screenshot { max-height: 38dvh; width: auto; max-width: 100%; justify-self: center; border: var(--garis); border-radius: 12px }
 .resit-bayaran { display: grid; gap: 8px } .resit-bayaran li { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1.5px solid var(--navy); border-radius: 12px; padding: 8px 12px; background: #fff } .resit-bayaran a { display: flex; align-items: center; gap: 12px; min-height: 48px; min-width: 0; overflow-wrap: anywhere } .resit-bayaran img { width: 48px; height: 56px; object-fit: cover; border-radius: 6px }
 main#isi { align-content: start }
+
+.pad-tanda { display: grid; gap: 10px; justify-items: start; max-width: 600px } .pad-tanda > svg { width: 100%; background: #fff; border: var(--garis); border-radius: 12px; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none }
+.tanda-kecil { width: 180px; background: #fff; border: 1.5px solid var(--navy); border-radius: 10px }

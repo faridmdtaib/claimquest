@@ -4,6 +4,7 @@ import { barisBorang, duplikasi, idBaru, jumlah, padanTol, semak, status, tetapa
 import { bacaLL, dariDunia, dunia, muatkan, nyahkod, sisipLalu } from '../src/lib/geo'
 import { cariAlamat, isiDariProfil, lengkapTetapan, profilLengkap } from '../src/lib/model'
 import { tekaPeta } from '../src/lib/bacaPeta'
+import { kotakTanda, laluanTanda, tambahGaris, tandaSah } from '../src/lib/tanda'
 import { tekaResit, cariTarikh } from '../src/lib/bacaResit'
 import { laluanTempatan, tapis } from '../src/lib/ai'
 import { bacaMuka, ialahTol, type Sel } from '../src/lib/tng'
@@ -92,6 +93,12 @@ describe('screenshot Google Maps', () => {
     expect(h).toMatchObject({ meter: 90000, minit: 110 }); expect(h.tempat).toEqual([{ teks: 'Your location', jenis: 'peranti' }, { teks: 'Work', jenis: 'pejabat' }, { teks: 'Klinik Contoh Sdn Bhd' }])
     expect(tekaPeta('Rumah\nTambah hentian\nHQ', '18 min (15.1 km)').tempat.map(x => x.teks)).toEqual(['Rumah']) // HQ dua huruf: pengguna isi
     expect(tekaPeta('', '18 min (15.1 km)\n25 min 17,4 km\n20 km').calon).toEqual([15100, 17400]); expect(tekaPeta('', '5 km\n10 km').meter).toBe(0); expect(tekaPeta('', '2 jam 5 min 1,204 km')).toMatchObject({ meter: 1204000, minit: 125 })
+  })
+})
+describe('tandatangan', () => {
+  it('garisan diringkaskan dan disahkan', () => {
+    expect(tambahGaris('', [[0, 0], [5, 0], [10, 0], [10, 10]])).toBe('0,0 10,0 10,10'); const s = tambahGaris('0,0 10,10', [[50, 20]]); expect(s).toBe('0,0 10,10;50,20')
+    expect(tandaSah(s)).toBe(true); expect(kotakTanda(s)).toEqual({ x: 0, y: 0, w: 50, h: 20 }); expect(laluanTanda('0,0 10,0 10,10')).toBe('M0,0 Q10,0 10,5 L10,10'); for (const x of ['', '1,2 <', '1,2;', undefined]) expect(tandaSah(x)).toBe(false)
   })
 })
 describe('profil', () => {

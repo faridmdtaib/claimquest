@@ -49,6 +49,8 @@ PDF akhir juga disalin ke folder claim dalam Drive setiap kali dijana, dan mengg
 
 **Selepas dibayar:** Semua tuntutan > **Dah dibayar**. Isi tarikh dan jumlah, upload resit bayaran daripada accountant (gambar atau PDF), dan claim dipindahkan ke arkib. Resit bayaran tak masuk ke PDF claim.
 
+**Tandatangan:** lukis sekali semasa daftar atau dalam Profil saya. Ia disimpan dalam Apps Script anda dan masuk ke ruang Signature dalam PDF. Untuk satu claim, ia boleh dimatikan dalam Borang.
+
 ## Kongsi dengan kawan
 
 Laman yang sama boleh diguna oleh sesiapa, tetapi setiap orang perlu backend sendiri: Google Sheet sendiri, `Code.gs` sendiri, ID, kata laluan dan API key DeepSeek sendiri (bahagian 1). Data setiap orang duduk dalam Drive masing-masing. Jangan kongsi Sheet, URL `/exec` atau log masuk anda. Ini hanya berfungsi selagi `VITE_API_URL` tak ditetapkan.

@@ -3,7 +3,7 @@
  * Satu akaun pemilik. Data dan resit duduk dalam Google Drive pemilik, tak pernah dikongsi melalui pautan.
  * Rahsia (hash kata laluan, API key DeepSeek) duduk dalam Script Properties, bukan dalam kod atau Sheet.
  */
-var VERSI = "1.2";
+var VERSI = "1.3";
 var TAB = "TUNTUTAN";
 var KEPALA = ["ID", "TARIKH", "TUJUAN", "STATUS", "JUMLAH (RM)", "ARKIB", "VERSI", "KEMAS KINI", "FOLDER"];
 var JAM_SESI = 6, MAKS_GAGAL = 5, MINIT_KUNCI = 15, PUSINGAN = 1500;
@@ -153,16 +153,23 @@ function teksTarikh_(v) { return v && v.getFullYear ? Utilities.formatDate(v, Sp
 function cari_(id) { id = id_(id); return baris_().filter(function (r) { return r.id === id; })[0]; }
 function wajib_(id) { var r = cari_(id); if (!r) throw gagal_("Tuntutan tak dijumpai. Mungkin sudah dipadam."); return r; }
 function data_() {
+  var t = JSON.parse(sifat_().getProperty("TETAPAN") || "null"), tt = sifat_().getProperty("TANDATANGAN");
+  if (t && tt) t.tandatangan = tt;
   return {
-    tetapan: JSON.parse(sifat_().getProperty("TETAPAN") || "null"), ai: !!sifat_().getProperty("DEEPSEEK_API_KEY"),
+    tetapan: t, ai: !!sifat_().getProperty("DEEPSEEK_API_KEY"),
     senarai: baris_().map(function (r) { return { id: r.id, tarikh: r.tarikh, tujuan: r.tujuan, status: r.status, jumlah: r.jumlah, arkib: r.arkib, versi: r.versi, dikemas: r.dikemas }; })
   };
 }
 function tetapan_(p) {
-  var s = JSON.stringify(p.tetapan || null);
   if (!p.tetapan || typeof p.tetapan !== "object" || Array.isArray(p.tetapan)) throw gagal_("Tetapan tidak sah.");
+  // Tandatangan disimpan berasingan kerana setiap sifat ada had 9 KB.
+  var tt = p.tetapan.tandatangan || "";
+  if (typeof tt !== "string" || tt.length > 8000 || !/^[\d, ;]*$/.test(tt)) throw gagal_("Tandatangan tidak sah.");
+  delete p.tetapan.tandatangan;
+  var s = JSON.stringify(p.tetapan);
   if (Utilities.newBlob(s).getBytes().length > 8500) throw gagal_("Tetapan terlalu besar. Kurangkan lokasi kegemaran.");
   sifat_().setProperty("TETAPAN", s);
+  if (tt) sifat_().setProperty("TANDATANGAN", tt); else sifat_().deleteProperty("TANDATANGAN");
 }
 function jsonFail_(f) { var i = f.getFilesByName("tuntutan.json"); return i.hasNext() ? i.next() : null; }
 function baca_(p) {

@@ -5,6 +5,7 @@ import { type JenisLokasi, type Lokasi, type Tetapan } from '../lib/model'
 import { keKadar, teksKadar } from '../lib/wang'
 import { Medan, MedanNombor } from '../ui'
 import { CariTempat } from './Peta'
+import { PadTanda } from './Tandatangan'
 import kereta from '../aset/kereta.png'
 
 type Ubah = (f: (x: Tetapan) => void) => void
@@ -24,6 +25,8 @@ function gunaSunting() {
 }
 
 const Diri = ({ s, U }: Bahagian) => <div className="grid"><Medan label="Nama" nilai={s.nama} tukar={v => U(x => { x.nama = v })} auto="name" /><Medan label="ID pekerja" nilai={s.idPekerja} tukar={v => U(x => { x.idPekerja = v })} /><Medan label="E-mel" jenis="email" nilai={s.emel} tukar={v => U(x => { x.emel = v })} /><Medan label="Jabatan" nilai={s.jabatan} tukar={v => U(x => { x.jabatan = v })} /><Medan label="Pelulus" nilai={s.pelulus} tukar={v => U(x => { x.pelulus = v })} /></div>
+
+const Tanda = ({ s, U }: Bahagian) => <PadTanda nilai={s.tandatangan ?? ''} tukar={v => U(x => { x.tandatangan = v })} />
 
 function Garaj({ s, U }: Bahagian) {
   return <>{s.garaj.map((k, i) => <div className="kenderaan" key={i}><div className="baris-tajuk"><h3><Car />{k.plat || `Kenderaan ${i + 1}`}</h3><span className="butang">{i === 0 ? <span className="pil s-sedia">Utama</span> : <button className="btn" onClick={() => U(x => { x.garaj.unshift(...x.garaj.splice(i, 1)) })}>Jadikan utama</button>}<button className="bulat" aria-label={'Buang kenderaan ' + (k.plat || i + 1)} onClick={() => U(x => { x.garaj.splice(i, 1) })}><Trash2 /></button></span></div>
@@ -53,6 +56,7 @@ export function TetapanHal() {
   return <>
     <div className="kepala"><h1>Profil saya</h1><button className="btn kuning" disabled={sibuk} onClick={hantar}><Save />{sibuk ? 'Menyimpan…' : 'Simpan profil'}</button></div>
     <section className="kad"><h2>Maklumat diri</h2><Diri s={s} U={U} /></section>
+    <section className="kad"><h2>Tandatangan saya</h2><p className="lembut">Masuk ke ruang Signature dalam borang PDF.</p><Tanda s={s} U={U} /></section>
     <section className="kad"><h2>Kenderaan saya</h2><Garaj s={s} U={U} /></section>
     <section className="kad"><h2>Tempat saya</h2><p className="lembut">Borang guna nama pendek. Google Maps guna alamat atau pin yang anda tetapkan.</p><div className="dua-lokasi"><LokasiUtama s={s} U={U} jenis="rumah" /><LokasiUtama s={s} U={U} jenis="pejabat" /></div><LokasiLain s={s} U={U} /></section>
     {s.laluanBiasa.length > 0 && <section className="kad"><h2>Laluan biasa</h2>{s.laluanBiasa.map(l => <div className="cadangan" key={l.id}><span><b>{[l.dari, ...l.hentian, l.ke].join(' → ')}</b></span><button className="bulat" aria-label={`Buang laluan ${l.dari} ke ${l.ke}`} onClick={() => U(x => { x.laluanBiasa = x.laluanBiasa.filter(y => y.id !== l.id) })}><Trash2 /></button></div>)}</section>}
@@ -67,6 +71,7 @@ export function Daftar({ tutup }: { tutup: () => void }) {
   const L: [string, string, React.ReactNode, boolean][] = [
     ['Siapa anda?', 'Maklumat ini masuk terus ke setiap borang.', <Diri {...b} />, !!s.nama.trim() && !!s.idPekerja.trim()],
     ['Kenderaan anda', 'Boleh daftar lebih daripada satu. Yang utama diguna dahulu.', <Garaj {...b} />, s.garaj.some(k => k.plat.trim())],
+    ['Tandatangan anda', 'Lukis sekali. Ia masuk ke setiap borang, dan boleh ditukar dalam Profil saya.', <Tanda {...b} />, !!s.tandatangan],
     ['Rumah anda di mana?', 'Tempat anda biasa mula dan tamat perjalanan.', <LokasiUtama {...b} jenis="rumah" />, !!s.lokasi[satu(s, 'rumah')]?.alamat],
     ['Pejabat anda di mana?', 'Nama pendek seperti HQ akan muncul dalam borang.', <LokasiUtama {...b} jenis="pejabat" />, !!s.lokasi[satu(s, 'pejabat')]?.alamat],
     ['Tempat yang biasa anda pergi', 'Pilihan. Boleh ditambah bila-bila masa.', <LokasiLain {...b} />, true],

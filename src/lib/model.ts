@@ -10,7 +10,10 @@ export interface Lokasi { nama: string; alamat: string; jenis?: JenisLokasi; koo
 /** Titik "lalu jalan ini". pada = bilangan hentian sebelum titik ini. Tak dicetak dalam borang. */
 export interface Lalu { pada: number; lat: number; lng: number }
 export interface LaluanBiasa { id: string; dari: string; hentian: string[]; ke: string; lalu?: Lalu[]; meter: number }
-export interface Tetapan { nama: string; idPekerja: string; emel: string; jabatan: string; pelulus: string; kenderaan: Kenderaan; kadar: number; lokasi: Lokasi[]; garaj: Kenderaan[]; laluanBiasa: LaluanBiasa[] }
+export interface Tetapan {
+  /** Garisan tandatangan, lihat lib/tanda.ts. */
+  tandatangan?: string
+  nama: string; idPekerja: string; emel: string; jabatan: string; pelulus: string; kenderaan: Kenderaan; kadar: number; lokasi: Lokasi[]; garaj: Kenderaan[]; laluanBiasa: LaluanBiasa[] }
 export interface Borang {
   nama: string; idPekerja: string; emel: string; jabatan: string; tujuan: string; pelulus: string; tarikh: string
   tripHours: string; tripDates: string; hours: string; howSpent: string; tarikhTandatangan: string
@@ -32,6 +35,8 @@ export interface Kotak { jenis: 'dompet' | 'baki' | 'tx'; baris?: string; x: num
 export interface Penyata { id: string; nama: string; muka: { fail: string; kotak: Kotak[] }[] }
 export interface Tuntutan {
   id: string; versi: number; dibuat: string; dikemas: string; arkib: boolean; dieksport?: string
+  /** true = biar ruang tandatangan kosong untuk ditandatangan dengan pen. */
+  tanpaTanda?: boolean
   /** PDF akhir dalam folder claim. lapuk = claim diubah selepas PDF dijana. */
   pdfDrive?: { fail: string; pada: string; lapuk?: boolean }; bayaran?: Bayaran
   borang: Borang; kenderaan: Kenderaan; kadar: number

@@ -5,7 +5,8 @@ import { guna } from '../konteks'
 import { jumlah, semak, type Halaman } from '../lib/model'
 import { binaPdf, namaPdf, senaraiBukti } from '../lib/eksport'
 import { bukaPdf, lukisMuka } from '../lib/pdfjs'
-import { dmy } from '../lib/tarikh'
+import { tandaSah } from '../lib/tanda'
+import { dmy, hariIni } from '../lib/tarikh'
 import { rm } from '../lib/wang'
 import { Dialog, Ikon } from '../ui'
 import robot from '../aset/robot.png'
@@ -21,7 +22,7 @@ export function Eksport() {
     setDrive('jalan'); const lama = t.pdfDrive?.fail
     try { const f = await tambahFail(new Blob([u as BlobPart], { type: 'application/pdf' }), namaPdf(t).replace(/\.pdf$/, '')); ubah(t => { t.pdfDrive = { fail: f, pada: new Date().toISOString() } }, true); if (lama) buangFail([lama]); setDrive('ok') } catch (e: any) { setDrive({ ralat: e.message }) }
   }
-  const jana = async (draf: boolean) => { setSahkan(false); setMaju('Menyediakan PDF…'); try { const u = await binaPdf(t, tetapan, ambil, { draf, kemajuan: (i, n) => setMaju(`Menyusun bukti ${i + 1} daripada ${n}…`) }); setPdf({ u, draf }); setDrive(null); if (!draf) void keDrive(u) } catch (e: any) { mesej('PDF gagal dijana. ' + (e.message ?? '')) } finally { setMaju('') } }
+  const jana = async (draf: boolean) => { setSahkan(false); setMaju('Menyediakan PDF…'); try { const x = structuredClone(t); if (!draf && !t.tanpaTanda && tandaSah(tetapan.tandatangan) && !t.borang.tarikhTandatangan) { x.borang.tarikhTandatangan = hariIni(); ubah(t => { t.borang.tarikhTandatangan = x.borang.tarikhTandatangan }) } const u = await binaPdf(x, tetapan, ambil, { draf, kemajuan: (i, n) => setMaju(`Menyusun bukti ${i + 1} daripada ${n}…`) }); setPdf({ u, draf }); setDrive(null); if (!draf) void keDrive(u) } catch (e: any) { mesej('PDF gagal dijana. ' + (e.message ?? '')) } finally { setMaju('') } }
   const bil = (h: Halaman, re?: RegExp) => isu.filter(i => i.ke === h && (!re || re.test(i.mesej))).length
   const senarai: [string, string, Halaman, number, boolean][] = [['Borang tuntutan', 'borang', 'borang', bil('borang'), true], ['Peta laluan', 'peta', 'laluan', bil('laluan'), !!t.laluan.length], ['Tol TNG', 'tol', 'tol', bil('tol'), !!t.tol.length], ['Resit makan', 'makan', 'resit', t.resit.filter(r => r.kategori === 'makan').length ? bil('resit', /^(?!.*parking).*/) : 0, t.resit.some(r => r.kategori === 'makan')], ['Resit parking', 'parking', 'resit', bil('resit', /parking/), t.resit.some(r => r.kategori === 'parking')]]
   const gerak = (i: number, d: number) => ubah(t => { const a = bukti.map(b => b.kunci); [a[i], a[i + d]] = [a[i + d], a[i]]; t.susunan = a })
