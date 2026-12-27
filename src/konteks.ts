@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Halaman, Ringkas, Tetapan, Tuntutan } from './lib/model'
+import type { Bayaran, Halaman, Ringkas, Tetapan, Tuntutan } from './lib/model'
 import type { Stor } from './lib/stor'
 
 export interface Konteks {
@@ -11,6 +11,8 @@ export interface Konteks {
   buangFail(f: string[]): void
   simpanTetapan(s: Tetapan): Promise<void>
   buka(id: string): Promise<void>; baharu(asal?: Tuntutan): Promise<void>; arkib(id: string, v: boolean): Promise<void>; padam(id: string): Promise<void>; salin(id: string): Promise<void>
+  /** Simpan (atau buang, bila null) rekod bayaran bagi mana-mana claim. */
+  bayar(id: string, b: Bayaran | null, fail: Blob[], arkib: boolean): Promise<void>
   daftar(): void
   pergi(h: Halaman): void
   mesej(s: string, undur?: () => void): void

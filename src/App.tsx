@@ -78,7 +78,7 @@ function Dalam({ stor, keluar }: { stor: Stor; keluar: () => void }) {
     baris.current = p; return p
   }, [stor])
   const ubah = useCallback((f: (t: Tuntutan) => void, kekal?: boolean) => {
-    const x = structuredClone(kini.current!); f(x); if (!kekal) delete x.dieksport
+    const x = structuredClone(kini.current!); f(x); if (!kekal) { delete x.dieksport; if (x.pdfDrive) x.pdfDrive.lapuk = true }
     letak(x); kotor.current = true; setSimpan(s => s === 'konflik' ? s : 'tunggu'); clearTimeout(masa.current); masa.current = window.setTimeout(() => { simpanSekarang().catch(() => {}) }, 1200)
   }, [simpanSekarang])
 
@@ -124,6 +124,19 @@ function Dalam({ stor, keluar }: { stor: Stor; keluar: () => void }) {
       if (id === kini.current!.id) { ubah(x => { x.arkib = v }, true); return simpanSekarang() }
       const x = await stor.baca(id); x.arkib = v; const n = await stor.simpan(x, ringkas(x, tetap.current)); setSenarai(s => s.map(r => r.id === id ? { ...r, ...n, arkib: v } : r))
     }),
+    bayar: async (id, b, fail, arkib) => {
+      try {
+        if (kotor.current) await simpanSekarang(); await baris.current.catch(() => {})
+        const x = structuredClone(id === kini.current!.id ? kini.current! : await stor.baca(id)), lama = x.bayaran?.resit ?? [], baru: string[] = []
+        try {
+          for (const f of fail) baru.push(await stor.failSimpan(id, f, 'Resit bayaran'))
+          if (b) x.bayaran = { ...b, resit: [...b.resit, ...baru] }; else delete x.bayaran
+          x.arkib = arkib; Object.assign(x, await stor.simpan(x, ringkas(x, tetap.current)))
+        } catch (e) { baru.forEach(f => stor.failPadam(id, f).catch(() => {})); throw e }
+        if (id === kini.current!.id) letak(x)
+        setSenarai(s => s.map(r => r.id === id ? ringkas(x, tetap.current) : r)); lama.filter(f => !x.bayaran?.resit.includes(f)).forEach(f => stor.failPadam(id, f).catch(() => {}))
+      } catch (e: any) { if (e?.kod === 'sesi') setSesi(true); throw e }
+    },
     padam: cuba(async id => {
       if (id === kini.current!.id) { clearTimeout(masa.current); await baris.current.catch(() => {}); kotor.current = false }
       await stor.padam(id); const baki = senarai.filter(r => r.id !== id); setSenarai(baki)

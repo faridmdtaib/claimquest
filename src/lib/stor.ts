@@ -35,13 +35,14 @@ export const urlSah = (u: string) => /^https:\/\/script\.google\.com\/(a\/macros
 export const simpanUrl = (u: string) => localStorage.setItem(K_URL, u)
 export const adaSesi = () => !!sessionStorage.getItem(K_SESI) && !!dapatUrl()
 
+const LAMA = 'Backend anda versi lama. Tampal Code.gs terkini dalam Apps Script, kemudian Deploy > Manage deployments > Edit > New version.'
 async function panggil(tindakan: string, isi: object = {}): Promise<any> {
   let j
   try {
     const r = await fetch(dapatUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...isi, tindakan, token: sessionStorage.getItem(K_SESI) }), referrerPolicy: 'no-referrer', credentials: 'omit' })
     j = await r.json()
   } catch { throw new RalatStor('Tak dapat hubungi pelayan. Semak internet dan URL Apps Script.', 'rangkaian') }
-  if (j.status !== 'ok') { if (j.status === 'sesi') sessionStorage.removeItem(K_SESI); if (j.mesej === 'Tindakan tidak dikenali.') throw new RalatStor('Backend anda versi lama. Tampal Code.gs terkini dalam Apps Script, kemudian Deploy > Manage deployments > Edit > New version.'); throw new RalatStor(j.mesej ?? 'Ralat pelayan.', j.status) }
+  if (j.status !== 'ok') { if (j.status === 'sesi') sessionStorage.removeItem(K_SESI); if (j.mesej === 'Tindakan tidak dikenali.') throw new RalatStor(LAMA); throw new RalatStor(j.mesej ?? 'Ralat pelayan.', j.status) }
   return j
 }
 export async function masuk(id: string, kata: string) { sessionStorage.setItem(K_SESI, (await panggil('MASUK', { id, kata })).token) }
@@ -60,7 +61,8 @@ export function storGas(): Stor {
     simpan: (t, r) => panggil('SIMPAN', { tuntutan: t, ringkas: { status: r.status, jumlah: r.jumlah } }),
     async padam(id) { await panggil('PADAM', { id }) },
     async simpanTetapan(tetapan) { await panggil('TETAPAN', { tetapan }) },
-    async failSimpan(id, b, nama) { const f = (await panggil('FAIL_SIMPAN', { id, nama, jenis: b.type, data: await ke64(b) })).fail; ingat.set(f, b); return f },
+    async failSimpan(id, b, nama) {
+      const f = (await panggil('FAIL_SIMPAN', { id, nama, jenis: b.type, data: await ke64(b) }).catch(e => { throw b.type === 'application/pdf' && /Jenis fail/.test(e.message) ? new RalatStor(LAMA) : e })).fail; ingat.set(f, b); return f },
     async failBaca(id, fail) { let b = ingat.get(fail); if (!b) { const j = await panggil('FAIL_BACA', { id, fail }); b = dari64(j.data, j.jenis); ingat.set(fail, b) } return b },
     async failPadam(id, fail) { ingat.delete(fail); await panggil('FAIL_PADAM', { id, fail }) },
     async cari(q) { return (await panggil('CARI', { q })).tempat },

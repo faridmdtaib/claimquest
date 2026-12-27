@@ -32,11 +32,14 @@ export interface Kotak { jenis: 'dompet' | 'baki' | 'tx'; baris?: string; x: num
 export interface Penyata { id: string; nama: string; muka: { fail: string; kotak: Kotak[] }[] }
 export interface Tuntutan {
   id: string; versi: number; dibuat: string; dikemas: string; arkib: boolean; dieksport?: string
+  /** PDF akhir dalam folder claim. lapuk = claim diubah selepas PDF dijana. */
+  pdfDrive?: { fail: string; pada: string; lapuk?: boolean }; bayaran?: Bayaran
   borang: Borang; kenderaan: Kenderaan; kadar: number
   laluan: Laluan[]; tol: Tol[]; resit: Resit[]; penyata: Penyata[]; bayaranSyarikat: number
   susunan: string[]; privasi: { dompet: boolean; baki: boolean; lain: boolean }
 }
-export type Status = 'Draf' | 'Perlu semakan' | 'Sedia' | 'Dieksport'
+export interface Bayaran { tarikh: string; sen: number; rujukan: string; resit: string[] }
+export type Status = 'Dibayar' | 'Draf' | 'Perlu semakan' | 'Sedia' | 'Dieksport'
 export interface Ringkas { id: string; tarikh: string; tujuan: string; status: Status; jumlah: number; arkib: boolean; versi: number; dikemas: string }
 
 export const idBaru = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('')
@@ -152,6 +155,7 @@ export function padanTol(x: { ref: string; tarikh: string; masa: string; plaza: 
   return tol.find(y => x.ref && y.ref ? x.ref === y.ref : kunciTol({ ...x, masa: y.masa && x.masa }) === kunciTol({ ...y, masa: x.masa && y.masa }))
 }
 export function status(t: Tuntutan, s?: Tetapan): Status {
+  if (t.bayaran) return 'Dibayar'
   if (t.dieksport) return 'Dieksport'
   if (!t.laluan.length && !t.tol.length && !t.resit.length || !t.borang.tujuan.trim()) return 'Draf'
   return semak(t, s).length ? 'Perlu semakan' : 'Sedia'

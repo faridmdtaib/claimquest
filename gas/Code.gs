@@ -3,11 +3,11 @@
  * Satu akaun pemilik. Data dan resit duduk dalam Google Drive pemilik, tak pernah dikongsi melalui pautan.
  * Rahsia (hash kata laluan, API key DeepSeek) duduk dalam Script Properties, bukan dalam kod atau Sheet.
  */
-var VERSI = "1.1";
+var VERSI = "1.2";
 var TAB = "TUNTUTAN";
 var KEPALA = ["ID", "TARIKH", "TUJUAN", "STATUS", "JUMLAH (RM)", "ARKIB", "VERSI", "KEMAS KINI", "FOLDER"];
 var JAM_SESI = 6, MAKS_GAGAL = 5, MINIT_KUNCI = 15, PUSINGAN = 1500;
-var MAKS_FAIL = 8 * 1024 * 1024, MAKS_JSON = 2 * 1024 * 1024;
+var MAKS_FAIL = 8 * 1024 * 1024, MAKS_PDF = 25 * 1024 * 1024, MAKS_JSON = 2 * 1024 * 1024;
 var AI_URL = "https://api.deepseek.com/chat/completions", AI_MODEL = "deepseek-flash", AI_HAD = 60, AI_TEKS = 6000, PETA_HAD = 200;
 
 /* ===== MENU DALAM SHEET ===== */
@@ -194,11 +194,12 @@ function padam_(p) {
   DriveApp.getFolderById(r.folder).setTrashed(true); // boleh dipulihkan dari Trash selama 30 hari
   helaian_().deleteRow(r.row);
 }
-var JENIS_FAIL = { "image/jpeg": ["jpg", [0xff, 0xd8, 0xff]], "image/png": ["png", [0x89, 0x50, 0x4e, 0x47]] };
+var JENIS_FAIL = { "image/jpeg": ["jpg", [0xff, 0xd8, 0xff]], "image/png": ["png", [0x89, 0x50, 0x4e, 0x47]], "application/pdf": ["pdf", [0x25, 0x50, 0x44, 0x46]] };
 function failSimpan_(p) {
   var r = wajib_(p.id), j = JENIS_FAIL.hasOwnProperty(p.jenis) && JENIS_FAIL[p.jenis];
   if (!j) throw gagal_("Jenis fail tidak dibenarkan.");
-  if (typeof p.data !== "string" || p.data.length > MAKS_FAIL * 4 / 3 + 4) throw gagal_("Fail terlalu besar (had 8 MB).");
+  var had = j[0] === "pdf" ? MAKS_PDF : MAKS_FAIL;
+  if (typeof p.data !== "string" || p.data.length > had * 4 / 3 + 4) throw gagal_("Fail terlalu besar (had " + had / 1048576 + " MB).");
   var b = Utilities.base64Decode(p.data);
   if (!j[1].every(function (x, i) { return (b[i] & 255) === x; })) throw gagal_("Isi fail tak sepadan dengan jenisnya.");
   var nama = String(p.nama || "bukti").replace(/[^\w .()-]/g, "").trim().slice(0, 60) || "bukti";

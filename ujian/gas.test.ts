@@ -40,6 +40,8 @@ describe('storan', () => {
     const g = sedia(), t = tuntutanBaru(tetapanKosong()), u = tuntutanBaru(tetapanKosong()); g.h('SIMPAN', { tuntutan: t }); g.h('SIMPAN', { tuntutan: u })
     expect(g.h('FAIL_SIMPAN', { id: t.id, jenis: 'text/html', data: PNG }).status).toBe('ralat')
     expect(g.h('FAIL_SIMPAN', { id: t.id, jenis: 'image/jpeg', data: PNG }).status).toBe('ralat')
+    expect(g.h('FAIL_SIMPAN', { id: t.id, jenis: 'application/pdf', data: PNG }).status).toBe('ralat')
+    const pdf = g.h('FAIL_SIMPAN', { id: t.id, jenis: 'application/pdf', nama: 'Claim 01.01.2027 ALI', data: Buffer.from('%PDF-1.7 x').toString('base64') }); expect(g.semua.get(pdf.fail).nama).toBe('Claim 01.01.2027 ALI.pdf'); expect(g.h('FAIL_BACA', { id: t.id, fail: pdf.fail }).jenis).toBe('application/pdf')
     const f = g.h('FAIL_SIMPAN', { id: t.id, jenis: 'image/png', data: PNG, nama: '../x' }).fail
     expect(g.h('FAIL_BACA', { id: t.id, fail: f })).toMatchObject({ jenis: 'image/png', data: PNG })
     expect(g.h('FAIL_BACA', { id: u.id, fail: f }).status).toBe('ralat')

@@ -45,6 +45,14 @@ Tempat boleh dicari dengan alamat atau nama, ditetapkan dengan GPS semasa anda b
 4. **Resit**: imbas dengan kamera atau pilih gambar/PDF. Semak jumlah yang dibaca; cetakan pudar boleh tersalah baca.
 5. **Eksport PDF**: betulkan apa yang belum lengkap, jana, kemudian **Simpan PDF** atau **Cetak**. Cetak pada A4, skala 100%.
 
+PDF akhir juga disalin ke folder claim dalam Drive setiap kali dijana, dan menggantikan salinan lama.
+
+**Selepas dibayar:** Semua tuntutan > **Dah dibayar**. Isi tarikh dan jumlah, upload resit bayaran daripada accountant (gambar atau PDF), dan claim dipindahkan ke arkib. Resit bayaran tak masuk ke PDF claim.
+
+## Kongsi dengan kawan
+
+Laman yang sama boleh diguna oleh sesiapa, tetapi setiap orang perlu backend sendiri: Google Sheet sendiri, `Code.gs` sendiri, ID, kata laluan dan API key DeepSeek sendiri (bahagian 1). Data setiap orang duduk dalam Drive masing-masing. Jangan kongsi Sheet, URL `/exec` atau log masuk anda. Ini hanya berfungsi selagi `VITE_API_URL` tak ditetapkan.
+
 ## Privasi
 
 - Kata laluan log masuk disimpan sebagai hash bergaram. Lima cubaan salah mengunci log masuk 15 minit. Sesi tamat selepas 6 jam.
