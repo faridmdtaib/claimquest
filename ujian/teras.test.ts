@@ -3,6 +3,7 @@ import { keSen, keMeter, keKadar, nilaiJarak, rm, km, teksKadar } from '../src/l
 import { barisBorang, duplikasi, idBaru, jumlah, padanTol, semak, status, tetapanKosong, tuntutanBaru, pautanMaps, type Tuntutan } from '../src/lib/model'
 import { bacaLL, dariDunia, dunia, muatkan, nyahkod, sisipLalu } from '../src/lib/geo'
 import { cariAlamat, isiDariProfil, lengkapTetapan, profilLengkap } from '../src/lib/model'
+import { tekaPeta } from '../src/lib/bacaPeta'
 import { tekaResit, cariTarikh } from '../src/lib/bacaResit'
 import { laluanTempatan, tapis } from '../src/lib/ai'
 import { bacaMuka, ialahTol, type Sel } from '../src/lib/tng'
@@ -83,6 +84,14 @@ describe('geo', () => {
     let l = sisipLalu([3.01, 101.25], g, h, []); expect(l[0].pada).toBe(1)
     l = sisipLalu([3.01, 101.05], g, h, l); expect(l.map(x => x.pada)).toEqual([0, 1])
     l = sisipLalu([3.01, 101.2], g, h, l); expect(l.map(x => x.lng)).toEqual([101.05, 101.2, 101.25])
+  })
+})
+describe('screenshot Google Maps', () => {
+  it('tempat dan jarak, bukan skala peta', () => {
+    const h = tekaPeta('® Your location ...\nO Work\nLA.\n© Klinik Contoh Sdn Bhd', '5 mi\n10 km\n8 1hr 50 min-90 km wom XxX\nG Ask Maps')
+    expect(h).toMatchObject({ meter: 90000, minit: 110 }); expect(h.tempat).toEqual([{ teks: 'Your location', jenis: 'peranti' }, { teks: 'Work', jenis: 'pejabat' }, { teks: 'Klinik Contoh Sdn Bhd' }])
+    expect(tekaPeta('Rumah\nTambah hentian\nHQ', '18 min (15.1 km)').tempat.map(x => x.teks)).toEqual(['Rumah']) // HQ dua huruf: pengguna isi
+    expect(tekaPeta('', '18 min (15.1 km)\n25 min 17,4 km\n20 km').calon).toEqual([15100, 17400]); expect(tekaPeta('', '5 km\n10 km').meter).toBe(0); expect(tekaPeta('', '2 jam 5 min 1,204 km')).toMatchObject({ meter: 1204000, minit: 125 })
   })
 })
 describe('profil', () => {

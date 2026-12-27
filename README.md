@@ -40,7 +40,7 @@ Tempat boleh dicari dengan alamat atau nama, ditetapkan dengan GPS semasa anda b
 ## Aliran kerja
 
 1. **Tuntutan baru**, kemudian isi sendiri atau **Isi dengan AI**. Setiap cadangan AI diterima atau ditolak satu demi satu.
-2. **Laluan**: ketik tempat berdaftar untuk Dari dan Ke, kemudian **Pilih laluan di peta**. Ketik garisan laluan yang diguna, atau ketik jalan yang dilalui supaya laluan dikira semula ikut situ. Km dan gambar peta diisi sendiri. Laluan yang kerap boleh disimpan sebagai **laluan biasa**. Tangkapan skrin Google Maps pun boleh dimuat naik.
+2. **Laluan**: ketik tempat berdaftar untuk Dari dan Ke, kemudian **Pilih laluan di peta**. Ketik garisan laluan yang diguna, atau ketik jalan yang dilalui supaya laluan dikira semula ikut situ. Km dan gambar peta diisi sendiri. Laluan yang kerap boleh disimpan sebagai **laluan biasa**. Atau tekan **Upload screenshot**: tempat dan km dibaca daripada screenshot Google Maps pada peranti, anda sahkan, dan gambar itu jadi bukti peta.
 3. **Tol TNG**: pilih PDF, masukkan kata laluannya, tandakan transaksi untuk tuntutan.
 4. **Resit**: imbas dengan kamera atau pilih gambar/PDF. Semak jumlah yang dibaca; cetakan pudar boleh tersalah baca.
 5. **Eksport PDF**: betulkan apa yang belum lengkap, jana, kemudian **Simpan PDF** atau **Cetak**. Cetak pada A4, skala 100%.

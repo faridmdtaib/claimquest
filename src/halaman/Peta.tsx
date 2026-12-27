@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import { LocateFixed, Minus, Plus, Search, Undo2 } from 'lucide-react'
 import { guna } from '../konteks'
 import { bacaLL, dariDunia, dekat, dunia, muatkan, nyahkod, SAIZ, sisipLalu, teksLL, type LL } from '../lib/geo'
-import type { Lalu, Laluan } from '../lib/model'
+import { cariAlamat, type Lalu, type Laluan } from '../lib/model'
 import type { LaluanGoogle, TempatGoogle } from '../lib/stor'
 import { km } from '../lib/wang'
-import { Dialog } from '../ui'
+import { Dialog, Medan } from '../ui'
 
 const WARNA = ['#1f6bff', '#d9480f', '#8a3ffc', '#0b7a55'], HURUF = 'ABCDEFGHIJ'
 interface Paparan { pusat: LL; zum: number }
@@ -95,4 +95,16 @@ export function PilihLaluan({ l, alamat, tutup, guna: terima }: { l: Laluan; ala
       {beza !== 0 && <button className="btn" disabled={sibuk} onClick={() => terima(pilihan!, lalu, false, r.semakPada)}>Ambil peta sahaja, kekal {km(l.meter)} km</button>}
       <details><summary>Alamat yang diguna Google</summary><ol className="alamat">{pilihan!.alamat.map((a, i) => <li key={i}>{a}</li>)}</ol><p className="lembut">Alamat salah? Betulkan dalam Profil saya.</p></details></>}
   </div></Dialog>
+}
+
+/** Medan tempat dengan butang tempat berdaftar, dan carian yang terus mendaftarkan tempat baharu. */
+export function MedanTempat({ label, nilai, tukar }: { label: string; nilai: string; tukar: (s: string) => void }) {
+  const { tetapan, simpanTetapan } = guna(), [cari, setCari] = useState(false), ada = tetapan.lokasi.filter(x => x.nama.trim())
+  const daftar = async (t: { alamat: string; koordinat?: string }) => {
+    const nama = nilai.trim() || t.alamat.split(',')[0].slice(0, 40), i = tetapan.lokasi.findIndex(x => x.nama.trim().toLowerCase() === nama.toLowerCase())
+    const baru = { jenis: 'lain' as const, ...tetapan.lokasi[i], nama: tetapan.lokasi[i]?.nama ?? nama, alamat: t.alamat, koordinat: t.koordinat }
+    try { await simpanTetapan({ ...tetapan, lokasi: i < 0 ? [...tetapan.lokasi, baru] : tetapan.lokasi.map((x, n) => n === i ? baru : x) }); tukar(nama); setCari(false) } catch { /* dah ditunjuk */ }
+  }
+  return <div className="medan-tempat"><Medan label={label} nilai={nilai} tukar={tukar} /><div className="cip">{ada.map(x => <button key={x.nama} aria-pressed={x.nama === nilai} onClick={() => tukar(x.nama)}>{x.nama}</button>)}<button onClick={() => setCari(true)}><Search size={16} />Cari tempat</button></div>
+    {cari && <CariTempat tajuk={nilai.trim() ? `Alamat untuk ${nilai.trim()}` : 'Cari tempat'} awal={cariAlamat(nilai, tetapan) ? tetapan.lokasi.find(x => x.nama === nilai)?.alamat ?? nilai : nilai} koordinat={tetapan.lokasi.find(x => x.nama === nilai)?.koordinat} tutup={() => setCari(false)} siap={daftar} />}</div>
 }

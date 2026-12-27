@@ -46,3 +46,16 @@ function tingkat(d: Uint8ClampedArray, keras: boolean) {
   const r = 255 / Math.max(20, hi - lo)
   for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = (d[i] - lo) * r
 }
+/** Potong kad putih terbesar antara dua ketinggian (0..1), supaya nama jalan pada peta tak ikut dibaca. Tiada kad: potong kawasan itu sahaja. */
+export function jalur(k: HTMLCanvasElement, dari: number, hingga: number, kiri: number, kanan: number): HTMLCanvasElement {
+  const c = k.getContext('2d', { willReadFrequently: true })!, w = k.width, a = Math.round(k.height * dari), t = Math.round(k.height * hingga) - a, d = c.getImageData(0, a, w, t).data
+  let mula = -1, lubang = 0, baik = [0, t], besar = 0
+  for (let y = 0; y <= t; y++) {
+    let n = 0, j = 0; if (y < t) for (let x = Math.round(w * .06); x < w * .94; x += 4) { const i = (y * w + x) * 4; j++; if (d[i] > 247 && d[i + 1] > 247 && d[i + 2] > 247) n++ }
+    if (y < t && n > j * .55) { if (mula < 0) mula = y; lubang = 0 }
+    else if (mula >= 0 && (++lubang > k.height * .006 || y === t)) { const h = y - lubang - mula; if (h > besar) { besar = h; baik = [mula, y - lubang + 1] } mula = -1; lubang = 0 }
+  }
+  if (besar < k.height * .03) baik = [0, t]
+  const o = document.createElement('canvas'), x0 = Math.round(w * kiri); o.width = Math.round(w * kanan) - x0; o.height = Math.max(8, baik[1] - baik[0])
+  const q = o.getContext('2d')!; q.fillStyle = '#fff'; q.fillRect(0, 0, o.width, o.height); q.drawImage(k, x0, a + baik[0], o.width, o.height, 0, 0, o.width, o.height); return o
+}

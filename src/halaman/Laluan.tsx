@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, ExternalLink, Home, ImageUp, MapPin, Plus, Route, Search, Star, Trash2, X } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowDown, ArrowUp, ExternalLink, Home, ImageUp, MapPin, Plus, Route, Star, Trash2, X } from 'lucide-react'
 import { guna } from '../konteks'
 import { cariAlamat, idBaru, jumlah, pautanMaps, senLaluan, type Laluan, type Lalu, type LaluanBiasa } from '../lib/model'
 import type { LaluanGoogle } from '../lib/stor'
@@ -7,18 +7,22 @@ import { keBlob, keKanvas } from '../lib/imej'
 import { keMeter, km, rm, teksKadar } from '../lib/wang'
 import { dmy } from '../lib/tarikh'
 import { Dialog, Gambar, Kosong, Medan, MedanNombor, Pilih, PilihFail } from '../ui'
-import { CariTempat, PilihLaluan } from './Peta'
+import { bacaPeta } from '../lib/bacaPeta'
+import { MedanTempat, PilihLaluan } from './Peta'
+import { DariScreenshot } from './Screenshot'
 
 export function LaluanHal() {
-  const { t, ubah, bantu, tetapan } = guna(), J = jumlah(t), rumah = tetapan.lokasi.find(l => l.jenis === 'rumah')?.nama, akhir = t.laluan.at(-1)?.ke.trim() ?? ''
+  const { t, ubah, bantu, tetapan } = guna(), J = jumlah(t), rumah = tetapan.lokasi.find(l => l.jenis === 'rumah')?.nama, akhir = t.laluan.at(-1)?.ke.trim() ?? '', [ss, setSs] = useState<File | null>(null)
   const biasa = (b: LaluanBiasa) => ubah(t => { t.laluan.push({ id: idBaru(), tarikh: t.laluan.at(-1)?.tarikh || t.borang.tarikh, dari: b.dari, hentian: [...b.hentian], ke: b.ke, arah: b.ke === rumah ? 'B' : 'P', meter: b.meter, sumber: 'manual', ...b.lalu?.length && { lalu: b.lalu } }) })
   const balik = () => ubah(t => { t.laluan.push({ id: idBaru(), tarikh: t.laluan.at(-1)!.tarikh, dari: akhir, hentian: [], ke: rumah!, arah: 'B', meter: 0, sumber: 'manual' }) })
   const tambah = () => ubah(t => { const a = t.laluan.at(-1); t.laluan.push({ id: idBaru(), tarikh: a?.tarikh || t.borang.tarikh, dari: a?.ke || rumah || '', hentian: [], ke: '', arah: 'P', meter: 0, sumber: 'manual' }) })
   return <>
     <div className="kepala"><h1>Laluan</h1><button className="btn biru" onClick={() => bantu('isi')}>Cadang laluan dengan AI</button></div>
+    <div className="belon mint jemput"><span>Dah ada laluan dalam Google Maps? Upload screenshot, dan tempat serta km diisi untuk anda.</span><PilihFail terima="image/*" pilih={([f]) => setSs(f)} kelas="btn kuning" anak={<><ImageUp />Upload screenshot</>} /></div>
     {tetapan.laluanBiasa.length > 0 && <section className="kad"><h2><Star />Laluan biasa</h2><div className="cip">{tetapan.laluanBiasa.map(b => <button key={b.id} onClick={() => biasa(b)}><Plus size={16} />{[b.dari, ...b.hentian, b.ke].join(' → ')} ({km(b.meter)} km)</button>)}</div></section>}
     {t.laluan.length ? t.laluan.map((l, i) => <KadLaluan key={l.id} l={l} i={i} />) : <Kosong n="peta" tajuk="Belum ada laluan"><p>Tambah satu entri untuk setiap destinasi. Contoh: Rumah ke pejabat pelanggan, singgah HQ.</p></Kosong>}
     <button className="btn kuning besar" onClick={tambah}><Plus />Tambah laluan</button>
+    {ss && <DariScreenshot fail={ss} tutup={() => setSs(null)} />}
     {rumah && akhir && akhir !== rumah && <button className="btn besar" onClick={balik}><Home />Balik ke {rumah}</button>}
     {!!t.laluan.length && <p className="jalur-jumlah"><span>{km(J.meter)} km × RM {teksKadar(t.kadar)}</span><b>{rm(J.mileage)}</b></p>}
   </>
@@ -37,7 +41,7 @@ function KadLaluan({ l, i }: { l: Laluan; i: number }) {
     U(x => { x.googleMeter = g.meter; x.googleMinit = g.minit; x.melalui = g.melalui; x.semakPada = pada; if (lalu.length) x.lalu = lalu; else delete x.lalu; if (tukarKm) { x.meter = Math.round(g.meter / 100) * 100; x.sumber = 'google' } })
     setSibuk('Menjana gambar peta…'); try { await letakPeta(await stor.peta(g), 'google') } catch (e: any) { mesej(e.message) } finally { setSibuk('') }
   }
-  const muatNaik = async ([f]: File[]) => { setSibuk('Memuat naik peta…'); try { await letakPeta(await keBlob(await keKanvas(f, 2200), 'image/jpeg', .9), 'muat naik') } catch (e: any) { mesej(e.message) } finally { setSibuk('') } }
+  const muatNaik = async ([f]: File[]) => { setSibuk('Memuat naik peta…'); try { await letakPeta(await keBlob(await keKanvas(f, 2200), 'image/jpeg', .9), 'muat naik'); if (!l.meter) { setSibuk('Membaca km daripada gambar…'); const h = await bacaPeta(f).catch(() => null); if (h?.meter) { U(x => { if (!x.meter) { x.meter = h.meter; x.sumber = 'manual' } }); mesej(`${km(h.meter)} km diisi daripada gambar. Semak semula.`, () => U(x => { if (x.meter === h.meter) x.meter = 0 })) } } } catch (e: any) { mesej(e.message) } finally { setSibuk('') } }
   const gerak = (n: number, d: number) => tempat(x => { [x.hentian[n], x.hentian[n + d]] = [x.hentian[n + d], x.hentian[n]] })
   const H = 'BCDEFGHIJ'
   return <section className="kad laluan">
@@ -55,15 +59,4 @@ function KadLaluan({ l, i }: { l: Laluan; i: number }) {
     {besar && l.peta && <Dialog tajuk={`${l.dari} → ${l.ke}`} tutup={() => setBesar(false)} penuh><div className="isi"><Gambar fail={l.peta} alt="Peta laluan" kelas="besar" /></div></Dialog>}
     {pilihan && <PilihLaluan l={l} alamat={[l.dari, ...hentian, l.ke].map(al)} tutup={() => setPilihan(false)} guna={guna1} />}
   </section>
-}
-/** Medan tempat dengan butang tempat berdaftar, dan carian yang terus mendaftarkan tempat baharu. */
-function MedanTempat({ label, nilai, tukar }: { label: string; nilai: string; tukar: (s: string) => void }): ReactNode {
-  const { tetapan, simpanTetapan } = guna(), [cari, setCari] = useState(false), ada = tetapan.lokasi.filter(x => x.nama.trim())
-  const daftar = async (t: { alamat: string; koordinat?: string }) => {
-    const nama = nilai.trim() || t.alamat.split(',')[0].slice(0, 40), i = tetapan.lokasi.findIndex(x => x.nama.trim().toLowerCase() === nama.toLowerCase())
-    const baru = { jenis: 'lain' as const, ...tetapan.lokasi[i], nama: tetapan.lokasi[i]?.nama ?? nama, alamat: t.alamat, koordinat: t.koordinat }
-    try { await simpanTetapan({ ...tetapan, lokasi: i < 0 ? [...tetapan.lokasi, baru] : tetapan.lokasi.map((x, n) => n === i ? baru : x) }); tukar(nama); setCari(false) } catch { /* dah ditunjuk */ }
-  }
-  return <div className="medan-tempat"><Medan label={label} nilai={nilai} tukar={tukar} /><div className="cip">{ada.map(x => <button key={x.nama} aria-pressed={x.nama === nilai} onClick={() => tukar(x.nama)}>{x.nama}</button>)}<button onClick={() => setCari(true)}><Search size={16} />Cari tempat</button></div>
-    {cari && <CariTempat tajuk={nilai.trim() ? `Alamat untuk ${nilai.trim()}` : 'Cari tempat'} awal={cariAlamat(nilai, tetapan) ? tetapan.lokasi.find(x => x.nama === nilai)?.alamat ?? nilai : nilai} koordinat={tetapan.lokasi.find(x => x.nama === nilai)?.koordinat} tutup={() => setCari(false)} siap={daftar} />}</div>
 }

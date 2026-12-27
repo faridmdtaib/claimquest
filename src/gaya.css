@@ -134,3 +134,5 @@ dialog { border: var(--garis); border-radius: 18px; background: var(--krim); col
 }
 @media (max-width: 420px) { .butang > .btn { padding-inline: 12px } .pilih button { padding-inline: 8px } .isu li { grid-template-columns: minmax(0, 1fr) auto } .isu li > span:nth-child(2) { grid-column: 1 / -1; grid-row: 2 } .kepala .btn { flex: 1 } .peserta { grid-template-columns: minmax(0, 1fr) minmax(0, 108px) 48px } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important } }
+
+.gambar-screenshot { max-height: 38dvh; width: auto; max-width: 100%; justify-self: center; border: var(--garis); border-radius: 12px }
