@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest'
+import { keSen, keMeter, keKadar, nilaiJarak, rm, km, teksKadar } from '../src/lib/wang'
+import { barisBorang, duplikasi, idBaru, jumlah, padanTol, semak, status, tetapanKosong, tuntutanBaru, pautanMaps, type Tuntutan } from '../src/lib/model'
+import { tekaResit, cariTarikh } from '../src/lib/bacaResit'
+import { laluanTempatan, tapis } from '../src/lib/ai'
+import { bacaMuka, ialahTol, type Sel } from '../src/lib/tng'
+
+describe('wang', () => {
+  it('tepat tanpa titik terapung', () => {
+    expect([91600, 15100, 89800].map(m => nilaiJarak(m, 5000))).toEqual([4580, 755, 4490])
+    expect(nilaiJarak(1010, 5000)).toBe(51) // 0.505 dibundar ke atas
+    expect(keSen('1,234.5')).toBe(123450); expect(keSen('RM 0.07')).toBe(7); expect(keSen('abc')).toBeNull(); expect(keSen('1.234')).toBeNull(); expect(keSen('')).toBeNull()
+    expect(keMeter('91.6 km')).toBe(91600); expect(keKadar('0.50')).toBe(5000); expect(teksKadar(5000)).toBe('0.50'); expect(teksKadar(5525)).toBe('0.5525')
+    expect(rm(123456789)).toBe('RM 1,234,567.89'); expect(km(196500)).toBe('196.5'); expect(km(90000)).toBe('90.0'); expect(km(1050)).toBe('1.05')
+  })
+})
+
+function contoh(): Tuntutan {
+  const t = tuntutanBaru({ ...tetapanKosong(), nama: 'Ali', idPekerja: '0012', kenderaan: { jenis: 'Own Vehicle', plat: 'ABC1', model: 'X' } })
+  Object.assign(t.borang, { tarikh: '2026-01-05', tujuan: 'Mesyuarat' })
+  const l = (dari: string, ke: string, meter: number, arah: 'P' | 'B', hentian: string[] = []) => ({ id: idBaru(), tarikh: '2026-01-05', dari, ke, hentian, arah, meter, sumber: 'manual' as const, peta: 'f' })
+  t.laluan = [l('Rumah', 'Pejabat B', 91600, 'P', ['Pejabat A']), l('Pejabat B', 'Klien', 15100, 'P'), l('Klien', 'Rumah', 89800, 'B', ['Pejabat A'])]
+  t.tol = [369, 105, 100, 246].map((sen, i) => ({ id: idBaru(), tarikh: '2026-01-05', masa: `1${i}:00`, plaza: 'P' + i, arah: 'P' as const, sen, ref: 'r' + i, penyata: 'p' }))
+  const r = (kategori: 'makan' | 'parking', kedai: string, sen: number) => ({ id: idBaru(), kategori, kedai, sen, tarikh: '2026-01-05', jenisMakan: 'Lunch' as const, tempoh: '', pecahan: [], muka: [{ fail: 'x' }] })
+  t.resit = [r('makan', 'A', 860), r('makan', 'B', 1750), r('makan', 'C', 3068), r('parking', 'D', 512)]
+  return t
+}
+describe('tuntutan', () => {
+  it('jumlah penerimaan', () => {
+    const t = contoh()
+    expect(jumlah(t)).toMatchObject({ mileage: 9825, tol: 820, makan: 5678, parking: 512, subtotal: 16835, bersih: 16835, meter: 196500 })
+    t.bayaranSyarikat = 2000; expect(jumlah(t).bersih).toBe(14835)
+    expect(status(t)).toBe('Sedia')
+  })
+  it('pecahan tak dikira dua kali', () => {
+    const t = contoh(); t.resit[2].pecahan = [{ nama: 'Ali', sen: 1534 }, { nama: 'Abu', sen: 1534 }]
+    expect(jumlah(t).makan).toBe(5678); expect(barisBorang(t).makan).toHaveLength(4)
+    t.resit[2].pecahan[0].sen = 9999; expect(semak(t).some(i => i.tahap === 'ralat' && /melebihi/.test(i.mesej))).toBe(true)
+  })
+  it('bukti hilang, pendua, tarikh, singkatan', () => {
+    const t = contoh(); t.resit[3].muka = []; t.tol.push({ ...t.tol[0], id: 'z' }); t.tol[1].tarikh = '2026-01-09'; t.laluan[0].hentian = ['HQ']
+    const m = semak(t, tetapanKosong()).map(i => i.mesej).join('\n')
+    expect(m).toMatch(/parking D .*belum dilampirkan/); expect(m).toMatch(/P0 .*berulang/); expect(m).toMatch(/P1 tak sama/); expect(m).toMatch(/"HQ"/); expect(status(t)).toBe('Perlu semakan')
+  })
+  it('duplikasi buang bukti, kadar profil baharu tak ubah tuntutan lama', () => {
+    const t = contoh(), d = duplikasi(t, { ...tetapanKosong(), kadar: 6000 })
+    expect([d.tol, d.resit, d.penyata]).toEqual([[], [], []]); expect(d.laluan.every(l => !l.peta)).toBe(true); expect(d.kadar).toBe(6000); expect(t.kadar).toBe(5000); expect(d.borang.idPekerja).toBe('0012')
+  })
+  it('import dua kali dipadankan', () => {
+    const t = contoh(), x = { ref: 'r0', tarikh: '2026-01-05', masa: '10:00', plaza: 'P0', sen: 369 }
+    expect(padanTol(x, t.tol)?.id).toBe(t.tol[0].id)
+    t.tol[0].ref = ''; expect(padanTol(x, t.tol)?.id).toBe(t.tol[0].id); t.tol[0].masa = ''; expect(padanTol(x, t.tol)?.id).toBe(t.tol[0].id)
+    expect(padanTol({ ...x, sen: 1 }, t.tol)).toBeUndefined()
+  })
+  it('pautan Google Maps guna alamat dan hentian', () => {
+    const u = new URL(pautanMaps({ ...contoh().laluan[0], hentian: ['HQ'] }, { ...tetapanKosong(), lokasi: [{ nama: 'hq', alamat: '1 Jalan A' }] }))
+    expect(u.searchParams.get('waypoints')).toBe('1 Jalan A'); expect(u.searchParams.get('origin')).toBe('Rumah')
+  })
+})
+describe('resit', () => {
+  it('restoran', () => {
+    const r = tekaResit('WARUNG BISTRO\n(2024 1-K) NO 9 JALAN\nTAX INVOICE\n05012026 07:46:24\nMasala 3.90\nSUB TOTAL 8.10\nTOTAL AMOUNT RM 8.60\nCash Tendered 9.00\nChange 0.40')
+    expect(r).toMatchObject({ kategori: 'makan', kedai: 'Warung Bistro', tarikh: '2026-01-05', sen: 860, jenisMakan: 'Breakfast' })
+  })
+  it('kiosk dan parking', () => {
+    expect(tekaResit('#231\nKFC Mall Contoh\n05/01/2026 2:59 PM\nSubtotal/Item sold: 1 16.50\nService Tax 6% 0.99\nEI-KioskCash Total 17.50\nCash 20.00\n2.50 Change')).toMatchObject({ sen: 1750, jenisMakan: 'Lunch', kedai: 'KFC Mall Contoh' })
+    expect(tekaResit('PARKING\n05/01/2026\nTempoh : 1 jam 48 min\nJumlah RM 5.12')).toMatchObject({ kategori: 'parking', sen: 512, tempoh: '1 jam 48 min' })
+    expect(tekaResit('')).toMatchObject({ sen: 0, tarikh: '', kedai: '' })
+  })
+  it('tarikh', () => { expect(cariTarikh('32/01/2026 5 Dis 2026')).toBe('2026-12-05'); expect(cariTarikh('5-1-26')).toBe('2026-01-05') })
+})
+describe('AI', () => {
+  it('tapis maklumat peribadi', () => {
+    const s = tapis('Ali Bakar ali@x.com 900101-01-1234 012-345 6789 dompet 1000001234567890 05012026 RM 5.12', ['Ali Bakar'])
+    expect(s).not.toMatch(/Ali|@|1234/); expect(s).toContain('05012026'); expect(s).toContain('RM 5.12')
+  })
+  it('laluan tempatan', () => {
+    expect(laluanTempatan('Dari rumah singgah HQ, ke Shah Alam kemudian Putrajaya dan balik ikut HQ')).toEqual([
+      { dari: 'rumah', hentian: ['HQ'], ke: 'Shah Alam', arah: 'P' }, { dari: 'Shah Alam', hentian: [], ke: 'Putrajaya', arah: 'P' }, { dari: 'Putrajaya', hentian: ['HQ'], ke: 'rumah', arah: 'B' }])
+    expect(laluanTempatan('hello')).toEqual([])
+  })
+})
+describe('TNG', () => {
+  const c = (s: string, x: number, y: number, w = s.length * 5): Sel => ({ s, x, y, w, h: 9 })
+  const kepala = [c('Date', 40, 100), c('Status', 90, 100), c('Transaction Type', 150, 100), c('Reference', 230, 100), c('Description', 290, 100), c('Details', 430, 100), c('Amount (RM)', 600, 100, 60), c('Wallet Balance', 700, 100, 70)]
+  const tx = (y: number, jenis: string, ket: string, am: string) => [c('05/01/2026', 40, y), c('Success', 90, y), c(jenis, 150, y), c('2026010510', 230, y), c('ABC' + y, 230, y + 10), c(ket, 290, y), c('05/01/2026 09:23 PM', 430, y), c(am, 660 - am.length * 5, y), c('RM99.00', 735, y, 35)]
+  it('lajur, rujukan berbilang baris, amaun lawan baki, bukan tol', () => {
+    const h = bacaMuka([c('Wallet ID', 40, 50), c('1234567890', 150, 50), ...kepala, ...tx(120, 'RFID Payment', 'LEBUH - PLAZA A', 'RM3.69'), ...tx(150, 'Reload', 'BANK', 'RM1,250.00'), ...tx(180, 'RFID Fuel Payment', 'SHELL', 'RM50.00'), c('*This is a system', 40, 400)], 800, 600, 0)
+    expect(h.tx.map(x => [x.sen, x.baki, x.tol, x.masa, x.ref])).toEqual([[369, 9900, true, '21:23', '2026010510ABC120'], [125000, 9900, false, '21:23', '2026010510ABC150'], [5000, 9900, false, '21:23', '2026010510ABC180']])
+    expect(h.kotak.filter(k => k.jenis === 'tx')).toHaveLength(3); expect(h.kotak.filter(k => k.jenis === 'dompet')).toHaveLength(1)
+    expect(bacaMuka(tx(30, 'RFID Payment', 'B', 'RM1.00'), 800, 600, 1, h.lajur).tx).toHaveLength(1) // halaman 2 tanpa kepala
+  })
+  it('gagal bukan tol', () => { expect(ialahTol('Failed', 'RFID Payment', 'PLUS')).toBe(false) })
+})
+import { binaPdf, bilMukaBorang, balut } from '../src/lib/eksport'
+import { PDFDocument } from 'pdf-lib'
+import { homografi } from '../src/lib/imej'
+describe('PDF', () => {
+  it('halaman sambungan, semua item sekali sahaja, jumlah pada halaman akhir', async () => {
+    const t = contoh(); t.laluan.forEach(l => { delete l.peta }); t.resit.forEach(r => { r.muka = [] }); t.tol = Array.from({ length: 12 }, (_, i) => ({ ...t.tol[0], id: 't' + i, masa: '10:' + String(i).padStart(2, '0'), plaza: `PLAZA${String(i).padStart(2, '0')}`, penyata: undefined }))
+    t.borang.tujuan = 'panjang → "petikan" 漢字 '.repeat(20)
+    expect(bilMukaBorang(barisBorang(t))).toBe(3)
+    const u = await binaPdf(t, tetapanKosong(), async () => { throw 0 }, { draf: true }); expect((await PDFDocument.load(u)).getPageCount()).toBe(3)
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs'); const d = await getDocument({ data: u }).promise
+    let s = ''; for (let i = 1; i <= 3; i++) s += (await (await d.getPage(i)).getTextContent()).items.map((x: any) => x.str).join(' ') + '\f'
+    for (let i = 0; i < 12; i++) expect(s.split(`PLAZA${String(i).padStart(2, '0')}`)).toHaveLength(2)
+    expect(s.split('Subtotal')).toHaveLength(2); expect(s.split('\f')[2]).toContain('Subtotal'); expect(s).toContain('Page 3 of 3')
+  })
+  it('balut perkataan panjang', () => { expect(balut({ widthOfTextAtSize: s => s.length }, 'abcdefgh ij', 1, 5)).toEqual(['abcde', 'fgh', 'ij']) })
+  it('homografi tepat pada bucu', () => { const p = [{ x: 1, y: 2 }, { x: 9, y: 1 }, { x: 8, y: 9 }, { x: 2, y: 7 }], f = homografi(p); [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], i) => { const [x, y] = f(u, v); expect(x).toBeCloseTo(p[i].x); expect(y).toBeCloseTo(p[i].y) }) })
+})

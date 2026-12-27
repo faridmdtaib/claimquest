@@ -1,0 +1,71 @@
+# ClaimQuest
+
+Dashboard tuntutan perjalanan untuk seorang pengguna: isi borang, kira mileage, import tol dari PDF Touch 'n Go, imbas resit, lampirkan peta, kemudian simpan atau cetak semuanya sebagai satu PDF A4.
+
+- **Laman** (repo ini): React, dihos di GitHub Pages. Tiada data atau kunci di dalamnya.
+- **Backend** (`gas/Code.gs`): Google Apps Script dalam akaun Google anda. ID dan kata laluan disemak di sini. Data tuntutan dan bukti disimpan dalam folder Drive **ClaimQuest Data**.
+- **AI**: DeepSeek, dipanggil dari backend sahaja. Tanpa API key, semua fungsi manual masih jalan.
+- **Peta**: Google Maps melalui perkhidmatan `Maps` terbina dalam Apps Script. Tiada API key Maps diperlukan.
+
+## 1. Pasang backend (sekali sahaja)
+
+1. Buka [sheets.new](https://sheets.new) dan namakan Sheet itu, contohnya `ClaimQuest`.
+2. **Extensions > Apps Script**. Padam kod sedia ada, tampal seluruh isi `gas/Code.gs`, simpan.
+3. Pilih fungsi `pasang`, tekan **Run**, dan benarkan akses yang diminta. Google mungkin memaparkan amaran "app isn't verified" kerana skrip ini milik anda sendiri: **Advanced > Go to … > Allow**.
+4. Refresh Sheet. Menu **ClaimQuest** akan muncul:
+   - **1. Tetapkan ID dan kata laluan**: satu-satunya akaun. Guna kata laluan baharu, jangan sama dengan kata laluan PDF TNG.
+   - **2. Tetapkan API key DeepSeek**: pilihan.
+   - **Uji Google Maps**: pastikan jarak boleh dikira.
+5. Kembali ke Apps Script: **Deploy > New deployment > Web app**.
+   - Execute as: **Me**
+   - Who has access: **Anyone**. Laman perlu boleh menghubungi backend; setiap permintaan data masih memerlukan log masuk.
+6. Salin URL yang berakhir dengan `/exec`.
+
+Bila `Code.gs` berubah: **Deploy > Manage deployments > Edit > Version: New version > Deploy**. URL kekal sama.
+
+## 2. Terbitkan laman
+
+1. Dalam repo: **Settings > Pages > Source: GitHub Actions**. Pada pelan GitHub percuma, Pages memerlukan repo public.
+2. Push ke `main`, atau jalankan workflow secara manual di tab **Actions**.
+3. Buka laman, tampal URL `/exec` pada skrin log masuk (sekali bagi setiap peranti), dan log masuk.
+
+Pilihan: simpan URL itu sebagai **Settings > Secrets and variables > Actions > Variables** bernama `VITE_API_URL` supaya medan URL tak muncul langsung. Nilai ini jadi awam di dalam kod laman. Jangan sesekali letak API key atau kata laluan dalam nilai `VITE_`.
+
+## 3. Tetapan pertama
+
+Dalam **Tetapan**, isi profil, kenderaan, kadar sekilometer (sahkan dengan syarikat) dan **Lokasi kegemaran**. Simpan alamat penuh untuk nama pendek seperti Rumah atau HQ supaya Google Maps mengira laluan yang betul.
+
+## Aliran kerja
+
+1. **Tuntutan baru**, kemudian isi sendiri atau **Isi dengan AI**. Setiap cadangan AI diterima atau ditolak satu demi satu.
+2. **Laluan**: kira km dengan Google Maps, pilih laluan, lampirkan peta. Tangkapan skrin Google Maps pun boleh dimuat naik.
+3. **Tol TNG**: pilih PDF, masukkan kata laluannya, tandakan transaksi untuk tuntutan.
+4. **Resit**: imbas dengan kamera atau pilih gambar/PDF. Semak jumlah yang dibaca; cetakan pudar boleh tersalah baca.
+5. **Eksport PDF**: betulkan apa yang belum lengkap, jana, kemudian **Simpan PDF** atau **Cetak**. Cetak pada A4, skala 100%.
+
+## Privasi
+
+- Kata laluan log masuk disimpan sebagai hash bergaram. Lima cubaan salah mengunci log masuk 15 minit. Sesi tamat selepas 6 jam.
+- PDF TNG dibuka pada peranti. Kata laluannya tak disimpan, tak dihantar ke backend, dan tak dihantar ke AI. Halaman penyata yang dipilih disimpan sebagai gambar di Drive anda.
+- OCR berjalan pada peranti. Hanya teks yang anda lihat dan setujui dihantar ke DeepSeek; gambar tidak.
+- PDF akhir tak berkunci. Wallet ID, baki dan transaksi lain boleh disembunyikan pada halaman eksport.
+- Lupa kata laluan: tetapkan semula dari menu Sheet. Peranti hilang: **Log keluar semua peranti**.
+
+## Pembangunan
+
+```bash
+npm ci
+npm run dev      # http://localhost:5173
+npm test         # unit dan Code.gs sebenar dengan perkhidmatan Google tiruan
+npm run build    # semakan jenis dan binaan ke dist/
+npm run aset     # lukis semula pixel art (Python + Pillow)
+```
+
+**Mod demo** pada skrin log masuk guna data rekaan dalam IndexedDB berasingan. AI ialah simulasi, Google Maps dimatikan, dan tiada permintaan rangkaian dibuat.
+
+| Di mana | Nama | Kegunaan |
+| --- | --- | --- |
+| Script Properties | `PEMILIK` | ID dan hash kata laluan, ditulis oleh menu |
+| Script Properties | `DEEPSEEK_API_KEY` | Ditulis oleh menu |
+| Script Properties | `AI_MODEL` | Pilihan, ganti model DeepSeek lalai |
+| Binaan laman | `VITE_API_URL` | Pilihan, URL `/exec` |

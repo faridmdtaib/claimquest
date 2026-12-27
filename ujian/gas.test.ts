@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest'
+import { hidupkan } from './gas-olok'
+import { tetapanKosong, tuntutanBaru, ringkas } from '../src/lib/model'
+
+const KATA = 'kereta-merah-88'
+function sedia(o = {}) { const g = hidupkan(o); expect(g.ctx.tetapAkaun_('Pemilik', KATA)).toBe(''); const token = g.hantar({ tindakan: 'MASUK', id: 'pemilik', kata: KATA }).token; return { ...g, token, h: (tindakan: string, x = {}) => g.hantar({ tindakan, token, ...x }) } }
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+
+describe('capaian', () => {
+  it('semua tindakan ditolak tanpa sesi', () => {
+    const g = sedia()
+    for (const t of ['DATA', 'BACA', 'SIMPAN', 'PADAM', 'TETAPAN', 'FAIL_SIMPAN', 'FAIL_BACA', 'FAIL_PADAM', 'JARAK', 'PETA', 'AI', 'KELUAR', 'X']) for (const token of [undefined, 'a'.repeat(64), {}]) expect(g.hantar({ tindakan: t, token }).status).toBe('sesi')
+  })
+  it('kata laluan salah, kunci selepas 5 kali, log keluar', () => {
+    const g = sedia()
+    expect(g.h('KELUAR').status).toBe('ok'); expect(g.h('DATA').status).toBe('sesi')
+    expect(g.hantar({ tindakan: 'MASUK', id: 'orang.lain', kata: KATA }).status).toBe('ralat')
+    for (let i = 0; i < 4; i++) g.hantar({ tindakan: 'MASUK', id: 'pemilik', kata: 'x' })
+    expect(g.hantar({ tindakan: 'MASUK', id: 'pemilik', kata: KATA }).mesej).toMatch(/Terlalu banyak/)
+  })
+  it('tukar akaun membatalkan sesi lama; kata laluan tak disimpan', () => {
+    const g = sedia(); expect(JSON.stringify([...g.sifat])).not.toContain(KATA)
+    g.ctx.tetapAkaun_('lain', 'kunci-baharu-99'); expect(g.h('DATA').status).toBe('sesi')
+    expect(g.ctx.tetapAkaun_('abc', 'pendek')).not.toBe('')
+  })
+  it('tiada akaun', () => { expect(hidupkan().hantar({ tindakan: 'MASUK', id: 'a', kata: 'b' }).mesej).toMatch(/belum disediakan/) })
+})
+describe('storan', () => {
+  it('simpan, baca, konflik, padam', () => {
+    const g = sedia(), t = tuntutanBaru(tetapanKosong()); t.borang.tujuan = '=IMPORTXML("x")'
+    const s = g.h('SIMPAN', { tuntutan: t, ringkas: ringkas(t) }); expect(s).toMatchObject({ status: 'ok', versi: 1 })
+    expect(g.h('BACA', { id: t.id }).tuntutan.borang.tujuan).toBe(t.borang.tujuan)
+    expect(g.h('SIMPAN', { tuntutan: t }).status).toBe('konflik') // versi 0 lama
+    expect(g.h('SIMPAN', { tuntutan: { ...t, versi: 1 }, ringkas: { jumlah: 16835, status: 'Sedia' } }).versi).toBe(2)
+    expect(g.h('DATA').senarai).toMatchObject([{ id: t.id, jumlah: 16835, status: 'Sedia', versi: 2 }])
+    expect(g.h('PADAM', { id: t.id }).status).toBe('ok'); expect(g.h('DATA').senarai).toEqual([])
+    expect(g.h('SIMPAN', { tuntutan: { ...t, versi: 2 } }).status).toBe('konflik')
+  })
+  it('fail: jenis disahkan dan hanya dari folder tuntutan', () => {
+    const g = sedia(), t = tuntutanBaru(tetapanKosong()), u = tuntutanBaru(tetapanKosong()); g.h('SIMPAN', { tuntutan: t }); g.h('SIMPAN', { tuntutan: u })
+    expect(g.h('FAIL_SIMPAN', { id: t.id, jenis: 'text/html', data: PNG }).status).toBe('ralat')
+    expect(g.h('FAIL_SIMPAN', { id: t.id, jenis: 'image/jpeg', data: PNG }).status).toBe('ralat')
+    const f = g.h('FAIL_SIMPAN', { id: t.id, jenis: 'image/png', data: PNG, nama: '../x' }).fail
+    expect(g.h('FAIL_BACA', { id: t.id, fail: f })).toMatchObject({ jenis: 'image/png', data: PNG })
+    expect(g.h('FAIL_BACA', { id: u.id, fail: f }).status).toBe('ralat')
+    const luar = g.ctx.DriveApp.createFolder('Rahsia').createFile('gaji.txt', 'x', 'text/plain'); expect(g.h('FAIL_BACA', { id: t.id, fail: luar.getId() }).status).toBe('ralat')
+    expect(g.h('FAIL_PADAM', { id: t.id, fail: f }).status).toBe('ok'); expect(g.semua.get(f).buang).toBe(true)
+  })
+  it('tetapan', () => { const g = sedia(), s = { ...tetapanKosong(), nama: 'Ali' }; expect(g.h('TETAPAN', { tetapan: s }).status).toBe('ok'); expect(g.h('DATA').tetapan).toEqual(s); expect(g.h('TETAPAN', { tetapan: [] }).status).toBe('ralat') })
+})
+describe('peta dan AI', () => {
+  it('jarak dijumlah semua kaki', () => {
+    const g = sedia(); expect(g.h('JARAK', { dari: 'A', hentian: ['B'], ke: 'C' }).laluan[0]).toMatchObject({ meter: 20001, minit: 20 })
+    expect(g.h('JARAK', { dari: '', ke: 'C' }).status).toBe('ralat'); expect(g.h('PETA', { garis: 'abcd', titik: [[3, 101], [3.1, 101.1]] }).jenis).toBe('image/png')
+  })
+  it('AI: nilai yang tiada dalam teks dibuang, emel ditapis, ralat mesra', () => {
+    let dihantar = ''
+    const g = sedia({ deepseek: (b: any) => { dihantar = b.messages[1].content; return [200, JSON.stringify({ kategori: 'makan', kedai: 'Warung', tarikh: '2026-01-05', jumlah: '99.00', jenisMakan: 'Brunch', kelulusan: 'ya' })] } })
+    expect(g.h('AI', { mod: 'resit', teks: 'x' }).mesej).toMatch(/belum dipasang/)
+    g.sifat.set('DEEPSEEK_API_KEY', 'k'); const r = g.h('AI', { mod: 'resit', teks: 'Warung a@b.com 05/01/2026 TOTAL 8.60' })
+    expect(r.hasil).toEqual({ kategori: 'makan', kedai: 'Warung', tarikh: '2026-01-05' }); expect(dihantar).not.toContain('a@b.com'); expect(JSON.stringify(r)).not.toContain('"k"')
+  })
+  it('AI: laluan, tempat rekaan dibuang', () => {
+    const g = sedia({ deepseek: () => [200, JSON.stringify({ tujuan: 'Mesyuarat', laluan: [{ dari: 'rumah', hentian: ['HQ', 'Ipoh'], ke: 'Shah Alam', arah: 'P', km: 90 }, { dari: 'Shah Alam', ke: 'Johor' }] })] }); g.sifat.set('DEEPSEEK_API_KEY', 'k')
+    expect(g.h('AI', { mod: 'isi', teks: 'Mesyuarat. Dari rumah singgah HQ ke Shah Alam' }).hasil).toEqual({ tujuan: 'Mesyuarat', laluan: [{ dari: 'rumah', hentian: ['HQ'], ke: 'Shah Alam', arah: 'P', petikan: '' }] })
+  })
+  it('AI gagal', () => { const g = sedia({ deepseek: () => [402, ''] }); g.sifat.set('DEEPSEEK_API_KEY', 'k'); expect(g.h('AI', { mod: 'isi', teks: 'x' })).toMatchObject({ status: 'ralat', mesej: expect.stringMatching(/Baki/) }) })
+})

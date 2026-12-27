@@ -1,0 +1,146 @@
+import { hariIni } from './tarikh'
+import { nilaiJarak, rm, km } from './wang'
+
+export type Arah = 'P' | 'B'
+export type Halaman = 'ringkasan' | 'tuntutan' | 'borang' | 'laluan' | 'tol' | 'resit' | 'eksport' | 'tetapan'
+export interface Kenderaan { jenis: string; plat: string; model: string }
+export interface Lokasi { nama: string; alamat: string }
+export interface Tetapan { nama: string; idPekerja: string; emel: string; jabatan: string; pelulus: string; kenderaan: Kenderaan; kadar: number; lokasi: Lokasi[] }
+export interface Borang {
+  nama: string; idPekerja: string; emel: string; jabatan: string; tujuan: string; pelulus: string; tarikh: string
+  tripHours: string; tripDates: string; hours: string; howSpent: string; tarikhTandatangan: string
+}
+export interface Laluan {
+  id: string; tarikh: string; dari: string; hentian: string[]; ke: string; arah: Arah; meter: number
+  sumber: 'manual' | 'google'; googleMeter?: number; googleMinit?: number; melalui?: string; semakPada?: string
+  peta?: string; petaSumber?: 'google' | 'muat naik'
+}
+export interface Tol { id: string; tarikh: string; masa: string; plaza: string; arah: Arah; sen: number; ref: string; penyata?: string; baris?: string }
+export type JenisMakan = 'Breakfast' | 'Lunch' | 'Tea' | 'Dinner' | 'Supper'
+export const JENIS_MAKAN: JenisMakan[] = ['Breakfast', 'Lunch', 'Tea', 'Dinner', 'Supper']
+export interface Muka { fail: string; asal?: string }
+export interface Resit {
+  id: string; kategori: 'makan' | 'parking'; tarikh: string; kedai: string; jenisMakan: JenisMakan; tempoh: string
+  sen: number; pecahan: { nama: string; sen: number }[]; muka: Muka[]
+}
+export interface Kotak { jenis: 'dompet' | 'baki' | 'tx'; baris?: string; x: number; y: number; w: number; h: number }
+export interface Penyata { id: string; nama: string; muka: { fail: string; kotak: Kotak[] }[] }
+export interface Tuntutan {
+  id: string; versi: number; dibuat: string; dikemas: string; arkib: boolean; dieksport?: string
+  borang: Borang; kenderaan: Kenderaan; kadar: number
+  laluan: Laluan[]; tol: Tol[]; resit: Resit[]; penyata: Penyata[]; bayaranSyarikat: number
+  susunan: string[]; privasi: { dompet: boolean; baki: boolean; lain: boolean }
+}
+export type Status = 'Draf' | 'Perlu semakan' | 'Sedia' | 'Dieksport'
+export interface Ringkas { id: string; tarikh: string; tujuan: string; status: Status; jumlah: number; arkib: boolean; versi: number; dikemas: string }
+
+export const idBaru = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('')
+export const tetapanKosong = (): Tetapan => ({ nama: '', idPekerja: '', emel: '', jabatan: '', pelulus: '', kenderaan: { jenis: 'Own Vehicle', plat: '', model: '' }, kadar: 5000, lokasi: [] })
+
+export function tuntutanBaru(s: Tetapan): Tuntutan {
+  const kini = new Date().toISOString()
+  return {
+    id: idBaru(), versi: 0, dibuat: kini, dikemas: kini, arkib: false,
+    borang: { nama: s.nama, idPekerja: s.idPekerja, emel: s.emel, jabatan: s.jabatan, pelulus: s.pelulus, tujuan: '', tarikh: hariIni(), tripHours: '', tripDates: '', hours: '', howSpent: '', tarikhTandatangan: '' },
+    kenderaan: { ...s.kenderaan }, kadar: s.kadar, laluan: [], tol: [], resit: [], penyata: [], bayaranSyarikat: 0,
+    susunan: [], privasi: { dompet: true, baki: true, lain: true },
+  }
+}
+/** Salin borang dan laluan sahaja. Tol, resit, peta dan bukti lama tak ikut. */
+export function duplikasi(t: Tuntutan, s: Tetapan): Tuntutan {
+  const n = tuntutanBaru(s), hari = n.borang.tarikh
+  n.borang = { ...t.borang, tarikh: hari, tripDates: '', tarikhTandatangan: '' }
+  n.kenderaan = { ...t.kenderaan }
+  n.laluan = t.laluan.map(l => ({ id: idBaru(), tarikh: hari, dari: l.dari, hentian: [...l.hentian], ke: l.ke, arah: l.arah, meter: l.meter, sumber: 'manual' as const }))
+  return n
+}
+
+export const senLaluan = (t: Tuntutan, l: Laluan) => nilaiJarak(l.meter, t.kadar)
+export const senResit = (r: Resit) => r.pecahan.length ? r.pecahan.reduce((a, p) => a + p.sen, 0) : r.sen
+const tambah = (a: number[]) => a.reduce((x, y) => x + y, 0)
+export function jumlah(t: Tuntutan) {
+  const mileage = tambah(t.laluan.map(l => senLaluan(t, l))), tol = tambah(t.tol.map(x => x.sen))
+  const makan = tambah(t.resit.filter(r => r.kategori === 'makan').map(senResit)), parking = tambah(t.resit.filter(r => r.kategori === 'parking').map(senResit))
+  const subtotal = mileage + tol + makan + parking
+  return { mileage, tol, makan, parking, subtotal, bersih: subtotal - t.bayaranSyarikat, meter: tambah(t.laluan.map(l => l.meter)) }
+}
+
+const ikutMasa = <T extends { tarikh: string }>(a: T[]) => [...a].sort((x, y) => x.tarikh.localeCompare(y.tarikh))
+export interface Baris { tarikh: string; butiran: string; km?: string; arah?: Arah; sen: number }
+export function barisBorang(t: Tuntutan): { mileage: Baris[]; tol: Baris[]; parking: Baris[]; makan: Baris[] } {
+  return {
+    mileage: ikutMasa(t.laluan).map(l => ({ tarikh: l.tarikh, butiran: `${l.dari} - ${l.ke}`, km: `(${km(l.meter)}km)`, arah: l.arah, sen: senLaluan(t, l) })),
+    tol: susunTol(t.tol).map(x => ({ tarikh: x.tarikh, butiran: x.plaza, arah: x.arah, sen: x.sen })),
+    parking: ikutMasa(t.resit.filter(r => r.kategori === 'parking')).flatMap(r => (r.pecahan.length ? r.pecahan : [{ nama: '', sen: r.sen }]).map(p => ({ tarikh: r.tarikh, butiran: r.kedai + (r.tempoh ? ` (${r.tempoh})` : '') + (p.nama ? ` (${p.nama})` : ''), sen: p.sen }))),
+    makan: susunMakan(t.resit).flatMap(r => (r.pecahan.length ? r.pecahan : [{ nama: '', sen: r.sen }]).map(p => ({ tarikh: r.tarikh, butiran: `${r.jenisMakan}: ${r.kedai}` + (p.nama ? ` (${p.nama})` : ''), sen: p.sen }))),
+  }
+}
+export const susunTol = (a: Tol[]) => [...a].sort((x, y) => (x.tarikh + x.masa).localeCompare(y.tarikh + y.masa))
+export const susunMakan = (a: Resit[]) => a.filter(r => r.kategori === 'makan').sort((x, y) => x.tarikh.localeCompare(y.tarikh) || JENIS_MAKAN.indexOf(x.jenisMakan) - JENIS_MAKAN.indexOf(y.jenisMakan))
+export const tajukLaluan = (l: Laluan) => [l.dari, ...l.hentian, l.ke].join(' - ') + ` (${km(l.meter)}km)`
+
+export interface Isu { tahap: 'ralat' | 'amaran'; bukti?: boolean; mesej: string; ke: Halaman }
+/** Semakan dibuat dalam kod sahaja, bukan oleh AI. */
+export function semak(t: Tuntutan, s?: Tetapan): Isu[] {
+  const o: Isu[] = [], b = t.borang
+  const r = (mesej: string, ke: Halaman) => o.push({ tahap: 'ralat', mesej, ke })
+  const a = (mesej: string, ke: Halaman, bukti = false) => o.push({ tahap: 'amaran', mesej, ke, bukti })
+  if (!b.nama.trim()) r('Nama belum diisi.', 'borang')
+  if (!b.idPekerja.trim()) r('ID pekerja belum diisi.', 'borang')
+  if (!b.tujuan.trim()) r('Tujuan perjalanan belum diisi.', 'borang')
+  if (!b.tarikh) r('Tarikh perjalanan belum diisi.', 'borang')
+  if (t.laluan.length && !t.kenderaan.plat.trim()) r('No. pendaftaran kenderaan belum diisi.', 'borang')
+  if (!t.laluan.length && !t.tol.length && !t.resit.length) r('Belum ada sebarang item tuntutan.', 'laluan')
+  const kabur = new Set<string>()
+  for (const l of t.laluan) {
+    const n = `${l.dari || '?'} → ${l.ke || '?'}`
+    if (!l.dari.trim() || !l.ke.trim()) r(`Laluan ${n} belum lengkap.`, 'laluan')
+    if (!l.tarikh) r(`Laluan ${n} tiada tarikh.`, 'laluan')
+    if (!l.meter) r(`Laluan ${n} belum ada jarak.`, 'laluan')
+    if (!l.peta) a(`Peta untuk ${n} belum dilampirkan.`, 'laluan', true)
+    if (l.googleMeter && Math.abs(l.googleMeter - l.meter) > Math.max(1000, l.googleMeter * 0.05)) a(`Jarak ${n} ialah ${km(l.meter)} km, Google Maps ${km(l.googleMeter)} km.`, 'laluan')
+    if (s) for (const x of [l.dari, ...l.hentian, l.ke]) if (/^[A-Z]{2,5}$/.test(x.trim()) && !cariAlamat(x, s)) kabur.add(x.trim())
+  }
+  for (const k of kabur) a(`Alamat untuk singkatan "${k}" belum disahkan.`, 'tetapan')
+  const nampak = new Set<string>()
+  for (const x of t.tol) {
+    if (!x.plaza.trim() || !x.tarikh) r('Ada baris tol tanpa plaza atau tarikh.', 'tol')
+    if (!x.sen) r(`Tol ${x.plaza} belum ada amaun.`, 'tol')
+    if (!x.penyata) a(`Tol ${x.plaza} ${rm(x.sen)} tiada bukti penyata.`, 'tol', true)
+    const k = kunciTol(x); if (nampak.has(k)) a(`Tol ${x.plaza} ${x.masa} mungkin berulang.`, 'tol'); nampak.add(k)
+  }
+  for (const x of t.resit) {
+    const jenis = x.kategori === 'makan' ? 'makan' : 'parking', n = x.kedai || '(tanpa nama)'
+    if (!x.kedai.trim() || !x.tarikh) r(`Resit ${jenis} ${n} belum lengkap.`, 'resit')
+    if (!senResit(x)) r(`Resit ${jenis} ${n} belum ada amaun.`, 'resit')
+    if (!x.muka.length) a(`Resit ${jenis} ${n} ${rm(senResit(x))} belum dilampirkan.`, 'resit', true)
+    if (x.pecahan.length && senResit(x) > x.sen) r(`Pecahan ${n} melebihi jumlah resit.`, 'resit')
+    else if (x.pecahan.length && senResit(x) < x.sen) a(`Pecahan ${n} kurang ${rm(x.sen - senResit(x))} daripada jumlah resit.`, 'resit')
+    const k = [x.kategori, x.tarikh, x.kedai.toLowerCase().trim(), x.sen].join('|'); if (nampak.has(k)) a(`Resit ${n} ${rm(x.sen)} mungkin berulang.`, 'resit'); nampak.add(k)
+  }
+  const hari = new Set([b.tarikh, ...t.laluan.map(l => l.tarikh)])
+  for (const x of t.tol) if (x.tarikh && !hari.has(x.tarikh)) a(`Tarikh tol ${x.plaza} tak sama dengan tarikh perjalanan.`, 'tol')
+  for (const x of t.resit) if (x.tarikh && !hari.has(x.tarikh)) a(`Tarikh resit ${x.kedai} tak sama dengan tarikh perjalanan.`, 'resit')
+  if (t.bayaranSyarikat > jumlah(t).subtotal) r('Bayaran syarikat melebihi subtotal.', 'eksport')
+  return o
+}
+export const kunciTol = (x: { tarikh: string; masa: string; plaza: string; sen: number }) => [x.tarikh, x.masa, x.plaza.toUpperCase().replace(/[^A-Z0-9]/g, ''), x.sen].join('|')
+/** Padankan transaksi penyata dengan baris tol sedia ada. */
+export function padanTol(x: { ref: string; tarikh: string; masa: string; plaza: string; sen: number }, tol: Tol[]) {
+  return tol.find(y => x.ref && y.ref ? x.ref === y.ref : kunciTol({ ...x, masa: y.masa && x.masa }) === kunciTol({ ...y, masa: x.masa && y.masa }))
+}
+export function status(t: Tuntutan, s?: Tetapan): Status {
+  if (t.dieksport) return 'Dieksport'
+  if (!t.laluan.length && !t.tol.length && !t.resit.length || !t.borang.tujuan.trim()) return 'Draf'
+  return semak(t, s).length ? 'Perlu semakan' : 'Sedia'
+}
+export function cariAlamat(nama: string, s: Tetapan) {
+  return s.lokasi.find(l => l.alamat.trim() && l.nama.trim().toLowerCase() === nama.trim().toLowerCase())?.alamat
+}
+export function pautanMaps(l: Laluan, s: Tetapan) {
+  const al = (x: string) => cariAlamat(x, s) ?? x
+  const q = new URLSearchParams({ api: '1', origin: al(l.dari), destination: al(l.ke), travelmode: 'driving' })
+  if (l.hentian.length) q.set('waypoints', l.hentian.map(al).join('|'))
+  return 'https://www.google.com/maps/dir/?' + q
+}
+export const ringkas = (t: Tuntutan, s?: Tetapan): Ringkas => ({ id: t.id, tarikh: t.borang.tarikh, tujuan: t.borang.tujuan, status: status(t, s), jumlah: jumlah(t).bersih, arkib: t.arkib, versi: t.versi, dikemas: t.dikemas })
