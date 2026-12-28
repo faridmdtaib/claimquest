@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { keSen, keMeter, keKadar, nilaiJarak, rm, km, teksKadar } from '../src/lib/wang'
-import { barisBorang, duplikasi, idBaru, jumlah, padanTol, semak, status, tetapanKosong, tuntutanBaru, pautanMaps, type Tuntutan } from '../src/lib/model'
+import { arahSilap, baikiTol, barisBorang, cadangArahTol, duplikasi, idBaru, jumlah, padanTol, semak, status, tetapanKosong, tuntutanBaru, pautanMaps, type Tuntutan } from '../src/lib/model'
 import { bacaLL, dariDunia, dunia, muatkan, nyahkod, sisipLalu } from '../src/lib/geo'
 import { cariAlamat, isiDariProfil, lengkapTetapan, profilLengkap } from '../src/lib/model'
 import { tekaPeta } from '../src/lib/bacaPeta'
@@ -9,7 +9,7 @@ import { cariTempat, pecahAlamat } from '../src/lib/cari'
 import { pilihPautan, semakPembeli, tekaInvois } from '../src/lib/einvois'
 import { tekaResit, cariTarikh } from '../src/lib/bacaResit'
 import { laluanTempatan, tapis } from '../src/lib/ai'
-import { bacaMuka, ialahTol, type Sel } from '../src/lib/tng'
+import { asingMasa, bacaMuka, ialahTol, type Sel } from '../src/lib/tng'
 
 describe('wang', () => {
   it('tepat tanpa titik terapung', () => {
@@ -166,21 +166,34 @@ describe('TNG', () => {
     expect(h.kotak.filter(k => k.jenis === 'tx')).toHaveLength(3); expect(h.kotak.filter(k => k.jenis === 'dompet')).toHaveLength(1)
     expect(bacaMuka(tx(30, 'RFID Payment', 'B', 'RM1.00'), 800, 600, 1, h.lajur).tx).toHaveLength(1) // halaman 2 tanpa kepala
   })
+  it('masa yang tercantum pada nama plaza dipisahkan', () => {
+    expect(asingMasa('LEBUH - PLAZA SANGAT PANJANG 05/01/2026 04:48 PM')).toEqual({ nama: 'LEBUH - PLAZA SANGAT PANJANG', masa: '16:48' }); expect(asingMasa('LEBUH - PLAZA 2')).toEqual({ nama: 'LEBUH - PLAZA 2', masa: '' })
+    const t = contoh(); t.tol[0] = { ...t.tol[0], masa: '', plaza: 'LEBUH - PANJANG 05/01/2026 04:48 PM' }; expect(baikiTol(t).tol[0]).toMatchObject({ plaza: 'LEBUH - PANJANG', masa: '16:48' })
+  })
+  it('arah: tol selepas rehat panjang terakhir ialah balik', () => {
+    const a = (m: string[]) => cadangArahTol(m.map(masa => ({ tarikh: '2026-01-05', masa }))).join('')
+    expect(a(['06:42', '07:17', '11:53', '12:07', '16:48', '16:57'])).toBe('PPPPBB'); expect(a(['09:00', '09:20'])).toBe('PP'); expect(a(['15:00'])).toBe('B')
+    const s = tetapanKosong(); s.lokasi = [{ nama: 'Rumah', alamat: '', jenis: 'rumah' }]; const t = contoh(); t.laluan = [{ ...t.laluan[0], dari: 'A', ke: 'rumah', arah: 'P' }]; expect(arahSilap(t, s).laluan).toHaveLength(1)
+  })
   it('gagal bukan tol', () => { expect(ialahTol('Failed', 'RFID Payment', 'PLUS')).toBe(false) })
 })
-import { binaPdf, bilMukaBorang, balut } from '../src/lib/eksport'
+import { binaPdf, susunBorang, balut } from '../src/lib/eksport'
 import { PDFDocument } from 'pdf-lib'
 import { homografi } from '../src/lib/imej'
 describe('PDF', () => {
   it('halaman sambungan, semua item sekali sahaja, jumlah pada halaman akhir', async () => {
-    const t = contoh(); t.laluan.forEach(l => { delete l.peta }); t.resit.forEach(r => { r.muka = [] }); t.tol = Array.from({ length: 12 }, (_, i) => ({ ...t.tol[0], id: 't' + i, masa: '10:' + String(i).padStart(2, '0'), plaza: `PLAZA${String(i).padStart(2, '0')}`, penyata: undefined }))
+    const t = contoh(); t.laluan.forEach(l => { delete l.peta }); t.resit.forEach(r => { r.muka = [] }); t.tol = Array.from({ length: 28 }, (_, i) => ({ ...t.tol[0], id: 't' + i, masa: '10:' + String(i).padStart(2, '0'), plaza: `PLAZA${String(i).padStart(2, '0')}`, penyata: undefined }))
     t.borang.tujuan = 'panjang → "petikan" 漢字 '.repeat(20)
-    expect(bilMukaBorang(barisBorang(t))).toBe(3)
+    expect(susunBorang(barisBorang(t)).muka).toBe(3)
     const u = await binaPdf(t, tetapanKosong(), async () => { throw 0 }, { draf: true }); expect((await PDFDocument.load(u)).getPageCount()).toBe(3)
     const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs'); const d = await getDocument({ data: u }).promise
     let s = ''; for (let i = 1; i <= 3; i++) s += (await (await d.getPage(i)).getTextContent()).items.map((x: any) => x.str).join(' ') + '\f'
-    for (let i = 0; i < 12; i++) expect(s.split(`PLAZA${String(i).padStart(2, '0')}`)).toHaveLength(2)
+    for (let i = 0; i < 28; i++) expect(s.split(`PLAZA${String(i).padStart(2, '0')}`)).toHaveLength(2)
     expect(s.split('Subtotal')).toHaveLength(2); expect(s.split('\f')[2]).toContain('Subtotal'); expect(s).toContain('Page 3 of 3')
+  })
+  it('tujuh tol kekal satu muka', async () => {
+    const t = contoh(), g = barisBorang(t); t.laluan.forEach(l => { delete l.peta }); t.resit.forEach(r => { r.muka = [] }); expect(susunBorang(g)).toMatchObject({ muka: 1, tinggi: 17.5 })
+    for (const n of [7, 12, 20]) { t.tol = Array.from({ length: n }, (_, i) => ({ ...t.tol[0], id: 't' + i, penyata: undefined })); expect(susunBorang(barisBorang(t)).muka).toBe(1); expect((await PDFDocument.load(await binaPdf(t, tetapanKosong(), async () => { throw 0 }, { draf: true }))).getPageCount()).toBe(1) }
   })
   it('balut perkataan panjang', () => { expect(balut({ widthOfTextAtSize: s => s.length }, 'abcdefgh ij', 1, 5)).toEqual(['abcde', 'fgh', 'ij']) })
   it('homografi tepat pada bucu', () => { const p = [{ x: 1, y: 2 }, { x: 9, y: 1 }, { x: 8, y: 9 }, { x: 2, y: 7 }], f = homografi(p); [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], i) => { const [x, y] = f(u, v); expect(x).toBeCloseTo(p[i].x); expect(y).toBeCloseTo(p[i].y) }) })

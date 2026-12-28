@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { FileInput, Plus, Trash2 } from 'lucide-react'
 import { guna } from '../konteks'
-import { idBaru, jumlah, padanTol, susunTol, type Arah, type Tol } from '../lib/model'
+import { arahSilap, cadangArahTol, idBaru, jumlah, padanTol, susunTol, type Arah, type Tol } from '../lib/model'
 import { bacaTng, bukaPdf, lukisMuka, PerluKata } from '../lib/pdfjs'
 import type { HasilMuka, Transaksi } from '../lib/tng'
 import { keBlob } from '../lib/imej'
@@ -11,7 +11,7 @@ import { dmy } from '../lib/tarikh'
 import { Dialog, Kosong, Medan, MedanNombor, Pilih, PilihFail } from '../ui'
 
 export function TolHal() {
-  const { t, ubah, mesej, tanya } = guna()
+  const { t, ubah, mesej, tanya, tetapan } = guna(), silap = arahSilap(t, tetapan).tol
   const [kunci, setKunci] = useState<{ fail: File; ralat: string } | null>(null), [hasil, setHasil] = useState<{ nama: string; doc: PDFDocumentProxy; muka: HasilMuka[] } | null>(null), [sibuk, setSibuk] = useState(false)
   const buka = async (fail: File, kata?: string) => {
     if (fail.size > 20e6) return mesej('Fail terlalu besar (had 20 MB).')
@@ -23,6 +23,7 @@ export function TolHal() {
   return <>
     <div className="kepala"><h1>Tol TNG</h1><PilihFail terima="application/pdf,.pdf" pilih={([f]) => buka(f)} kelas="btn kuning" anak={<><FileInput />{sibuk && !kunci ? 'Membaca…' : 'Import PDF TNG'}</>} /></div>
     <p className="lembut">PDF dibuka pada peranti ini. Kata laluan PDF tak disimpan dan tak dihantar.</p>
+    {silap.length > 0 && <div className="belon coral jemput"><span>{silap.map(x => x.plaza).join(', ')} ditanda Balik, tetapi masanya sebelum perjalanan balik.</span><button className="btn" onClick={() => { const id = silap.map(x => x.id), set = (a: Arah) => ubah(t => { for (const x of t.tol) if (id.includes(x.id)) x.arah = a }); set('P'); mesej('Ditukar kepada Pergi (P).', () => set('B')) }}>Tukar ke P</button></div>}
     {t.tol.length ? <section className="kad">{susunTol(t.tol).map(x => <div className="baris-tol" key={x.id}>
       <Medan label="Tarikh" jenis="date" nilai={x.tarikh} tukar={s => U(x.id, y => { y.tarikh = s })} /><Medan label="Masa" jenis="time" nilai={x.masa} tukar={s => U(x.id, y => { y.masa = s })} /><Medan label="Lebuh raya - plaza" nilai={x.plaza} tukar={s => U(x.id, y => { y.plaza = s })} />
       <Pilih label="Arah" nilai={x.arah} pilihan={[['P', 'P'], ['B', 'B']]} tukar={(v: Arah) => U(x.id, y => { y.arah = v })} /><MedanNombor label="Amaun" awal="RM" nilai={x.sen} format={teksSen} urai={keSen} tukar={n => U(x.id, y => { y.sen = n })} />
@@ -42,8 +43,8 @@ function DialogPilih({ nama, doc, muka, tutup }: { nama: string; doc: PDFDocumen
   const { t, ubah, tambahFail, mesej, buangFail } = guna(), semua = muka.flatMap(m => m.tx), hari = new Set([t.borang.tarikh, ...t.laluan.map(l => l.tarikh)])
   const sah = (x: Transaksi) => { const y = padanTol({ ...x, plaza: x.keterangan }, t.tol); return y }
   const [pilih, setPilih] = useState(() => new Set(semua.filter(x => x.tol && hari.has(x.tarikh) && !sah(x)?.penyata).map(x => x.baris)))
-  // Cadangan arah sahaja: sebelum tengah hari P. Pengguna boleh tukar di sini.
-  const [arah, setArah] = useState<Record<string, Arah>>(() => Object.fromEntries(semua.map(x => [x.baris, sah(x)?.arah ?? (x.masa && x.masa < '12:00' ? 'P' : 'B')])))
+  // Cadangan sahaja. Pengguna boleh tukar di sini.
+  const [arah, setArah] = useState<Record<string, Arah>>(() => { const a = semua.filter(x => x.tol), c = cadangArahTol(a); return Object.fromEntries(semua.map(x => [x.baris, sah(x)?.arah ?? c[a.indexOf(x)] ?? 'P'])) })
   const [lain, setLain] = useState(false), [sibuk, setSibuk] = useState(false)
   const papar = semua.filter(x => lain || x.tol && hari.has(x.tarikh)), P = semua.filter(x => pilih.has(x.baris)), jum = P.reduce((a, x) => a + x.sen, 0)
   const tambah = async () => {

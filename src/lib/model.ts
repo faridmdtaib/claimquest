@@ -1,3 +1,4 @@
+import { asingMasa } from './tng'
 import { hariIni } from './tarikh'
 import { nilaiJarak, rm, km } from './wang'
 
@@ -115,6 +116,28 @@ export function barisBorang(t: Tuntutan): { mileage: Baris[]; tol: Baris[]; park
   }
 }
 export const susunTol = (a: Tol[]) => [...a].sort((x, y) => (x.tarikh + x.masa).localeCompare(y.tarikh + y.masa))
+/** Cadangan arah: tol selepas rehat panjang terakhir (90 minit) pada hari itu ialah perjalanan balik. */
+export function cadangArahTol(a: { tarikh: string; masa: string }[]): Arah[] {
+  const m = (s: string) => +s.slice(0, 2) * 60 + +s.slice(3)
+  return a.map(x => {
+    const h = a.filter(y => y.tarikh === x.tarikh && y.masa).map(y => m(y.masa)).sort((p, q) => p - q); let mula = -1
+    for (let i = 1; i < h.length; i++) if (h[i] - h[i - 1] >= 90) mula = h[i]
+    if (!x.masa) return 'P'
+    return mula >= 0 ? m(x.masa) >= mula ? 'B' : 'P' : h[0] < 720 ? 'P' : 'B'
+  })
+}
+const sama = (a: string, b?: string) => !!b?.trim() && a.trim().toLowerCase() === b.trim().toLowerCase()
+export const keRumah = (ke: string, s: Tetapan) => sama(ke, s.lokasi.find(l => l.jenis === 'rumah')?.nama)
+/** Arah yang nampak tersilap: laluan ke rumah bertanda P, dan tol bertanda B sebelum perjalanan balik bermula. */
+export function arahSilap(t: Tuntutan, s: Tetapan) {
+  const c = cadangArahTol(t.tol)
+  return { laluan: t.laluan.filter(l => l.arah === 'P' && keRumah(l.ke, s)), tol: t.tol.filter((x, i) => x.masa && x.arah === 'B' && c[i] === 'P' && t.tol.some((y, j) => y.tarikh === x.tarikh && y.masa && c[j] === 'B')) }
+}
+/** Rekod lama: masa yang tercantum pada nama plaza dipindahkan ke medan masa. */
+export function baikiTol(t: Tuntutan): Tuntutan {
+  for (const x of t.tol) if (!x.masa) { const p = asingMasa(x.plaza); if (p.masa) { x.plaza = p.nama; x.masa = p.masa } }
+  return t
+}
 export const susunMakan = (a: Resit[]) => a.filter(r => r.kategori === 'makan').sort((x, y) => x.tarikh.localeCompare(y.tarikh) || JENIS_MAKAN.indexOf(x.jenisMakan) - JENIS_MAKAN.indexOf(y.jenisMakan))
 export const tajukLaluan = (l: Laluan) => [l.dari, ...l.hentian, l.ke].join(' - ') + ` (${km(l.meter)}km)`
 
@@ -140,6 +163,7 @@ export function semak(t: Tuntutan, s?: Tetapan): Isu[] {
     if (l.googleMeter && Math.abs(l.googleMeter - l.meter) > Math.max(1000, l.googleMeter * 0.05)) a(`Jarak ${n} ialah ${km(l.meter)} km, Google Maps ${km(l.googleMeter)} km.`, 'laluan')
     if (s) for (const x of [l.dari, ...l.hentian, l.ke]) if (/^[A-Z]{2,5}$/.test(x.trim()) && !cariAlamat(x, s)) kabur.add(x.trim())
   }
+  if (s) { const x = arahSilap(t, s); for (const l of x.laluan) a(`${l.dari} → ${l.ke} ditanda Pergi (P), sepatutnya Balik (B)?`, 'laluan'); for (const y of x.tol) a(`Tol ${y.plaza} ${y.masa} ditanda Balik (B), sepatutnya Pergi (P)?`, 'tol') }
   for (const k of kabur) a(`Alamat untuk singkatan "${k}" belum disahkan.`, 'tetapan')
   const nampak = new Set<string>()
   for (const x of t.tol) {

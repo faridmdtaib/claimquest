@@ -42,12 +42,19 @@ export function balut(f: { widthOfTextAtSize(s: string, z: number): number }, s:
 // Lebar lajur Excel A..K dalam templat asal
 const LEBAR = [9.1, 6.3, 10.7, 7.2, 7.2, 7.2, 8.1, 5.9, 5.9, 5.9, 12.3], KIRI = 48, JUM = 499
 const X = LEBAR.reduce<number[]>((a, w) => [...a, a[a.length - 1] + w / 85.8 * JUM], [KIRI])
-/** Bilangan baris kumpulan dalam templat: 8-11, 12-16, 17-20, 21-26 */
-export const MUAT = { mileage: 4, tol: 5, parking: 4, makan: 6 }
-export const bilMukaBorang = (g: ReturnType<typeof barisBorang>) => Math.max(1, ...(Object.keys(MUAT) as (keyof typeof MUAT)[]).map(k => Math.ceil(g[k].length / MUAT[k])))
+/** Bilangan baris kumpulan dalam templat: 8-11, 12-16, 17-20, 21-26. LABEL: baris paling kurang untuk label kiri. */
+type Muat = Record<keyof ReturnType<typeof barisBorang>, number>
+const MUAT: Muat = { mileage: 4, tol: 5, parking: 4, makan: 6 }, LABEL: Muat = { mileage: 3, tol: 3, parking: 3, makan: 1 }, PADAT: Muat = { mileage: 7, tol: 10, parking: 6, makan: 11 }
+/** Tambah baris pada kumpulan yang panjang supaya borang kekal satu muka. Muka kedua hanya bila lebih 34 baris. */
+export function susunBorang(g: ReturnType<typeof barisBorang>): { muat: Muat; muka: number; tinggi: number } {
+  const K = Object.keys(MUAT) as (keyof Muat)[], cuba = (m: Muat) => Object.fromEntries(K.map(k => [k, Math.max(m[k], g[k].length)])) as Muat, bil = (m: Muat) => K.reduce((a, k) => a + m[k], 0)
+  let muat = cuba(MUAT); if (bil(muat) > 34) muat = cuba(LABEL)
+  const muka = bil(muat) > 34 ? Math.max(1, ...K.map(k => Math.ceil(g[k].length / PADAT[k]))) : 1; if (bil(muat) > 34) muat = PADAT
+  return { muat, muka, tinggi: Math.min(17.5, 572 / (bil(muat) + 6)) } // 6 = tiga baris kepala dan tiga baris jumlah
+}
 
 function lukisBorang(doc: PDFDocument, f: F, t: Tuntutan, tanda?: string) {
-  const g = barisBorang(t), n = bilMukaBorang(g), J = jumlah(t), B = t.borang, v = t.kenderaan
+  const g = barisBorang(t), { muat: M, muka: n, tinggi: H } = susunBorang(g), J = jumlah(t), B = t.borang, v = t.kenderaan
   for (let m = 0; m < n; m++) {
     const p = doc.addPage(A4); let y = 790
     const kotak = (a: number, b: number, h: number, latar = false) => p.drawRectangle({ x: X[a], y: y - h, width: X[b] - X[a], height: h, borderWidth: .9, borderColor: KELABU, color: latar ? LATAR : undefined })
@@ -59,7 +66,7 @@ function lukisBorang(doc: PDFDocument, f: F, t: Tuntutan, tanda?: string) {
       l.forEach((s, i) => p.drawText(s, { x: X[1] + 3, y: y - h / 2 - 3 + ((l.length - 1) / 2 - i) * z * 1.25, size: z, font: f.n, color: HITAM })); y -= h
     }
     pasang('Name', B.nama, 'Employee ID', B.idPekerja, 26); pasang('E-mail', B.emel, 'Department', B.jabatan, 26); pasang('Purpose', B.tujuan, 'Approved by', B.pelulus, 42)
-    const lajur = [[0, 2], [2, 3], [3, 6], [6, 11]] as const, H = 17.5
+    const lajur = [[0, 2], [2, 3], [3, 6], [6, 11]] as const
     lajur.forEach(([a, b], i) => { kotak(a, b, H, true); tls(a, b, H, ['Trip hours', 'Dates', 'Hours', 'How spent'][i], { tebal: true, jajar: 'tengah' }) }); y -= H
     lajur.forEach(([a, b], i) => { kotak(a, b, H); tls(a, b, H, [B.tripHours, B.tripDates, B.hours, B.howSpent][i], { jajar: 'tengah' }) }); y -= H
     const empat = [[0, 2], [2, 3], [3, 10], [10, 11]] as const
@@ -73,7 +80,7 @@ function lukisBorang(doc: PDFDocument, f: F, t: Tuntutan, tanda?: string) {
           tls(2, 3, H, dmy(b.tarikh), { jajar: 'tengah' })
           const L = X[3] + 3, R = X[10], w = b.km ? R - L - 95 : b.arah ? R - L - 34 : R - L - 4
           const s = bersih(b.butiran); let z = 9; while (z > 7 && f.n.widthOfTextAtSize(s, z) > w) z -= .25
-          let l = balut(f.n, s, z, w); if (l.length > 1) { z = 7; l = balut(f.n, s, z, w); while (l.length > 2) l = balut(f.n, s, z -= .25, w) }
+          let l = balut(f.n, s, z, w); if (l.length > 1) { z = Math.min(7, H / 2 - 1.8); l = balut(f.n, s, z, w); while (l.length > 2) l = balut(f.n, s, z -= .25, w) }
           l.forEach((q, k) => p.drawText(q, { x: L, y: y - H / 2 - z / 3 + ((l.length - 1) / 2 - k) * (z + .8), size: z, font: f.n, color: HITAM }))
           if (b.km) teks(p, f.n, b.km, R - 92, y - H / 2 - 3, 58, { jajar: 'kanan' })
           if (b.arah) teks(p, f.n, b.arah, R - 26, y - H / 2 - 3, 12, { jajar: 'tengah' })
@@ -82,8 +89,8 @@ function lukisBorang(doc: PDFDocument, f: F, t: Tuntutan, tanda?: string) {
         y -= H
       }
     }
-    kumpulan([v.jenis, v.plat, v.model], g.mileage, MUAT.mileage); kumpulan(['TOLL', v.plat, v.model], g.tol, MUAT.tol)
-    kumpulan(['PARKING', v.plat, v.model], g.parking, MUAT.parking); kumpulan(['MEALS'], g.makan, MUAT.makan)
+    kumpulan([v.jenis, v.plat, v.model], g.mileage, M.mileage); kumpulan(['TOLL', v.plat, v.model], g.tol, M.tol)
+    kumpulan(['PARKING', v.plat, v.model], g.parking, M.parking); kumpulan(['MEALS'], g.makan, M.makan)
     const akhir = m === n - 1
     const kira = (label: string, s: string) => { kotak(0, 10, H, true); kotak(10, 11, H, true); tls(0, 10, H, label, { tebal: true, jajar: 'kanan' }); if (s) { tls(10, 11, H, 'RM'); tls(10, 11, H, s, { jajar: 'kanan' }) } y -= H }
     if (akhir) {

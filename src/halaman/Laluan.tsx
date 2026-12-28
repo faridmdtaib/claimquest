@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, ExternalLink, Home, ImageUp, MapPin, Plus, Route, Star, Trash2, X } from 'lucide-react'
 import { guna } from '../konteks'
-import { cariAlamat, idBaru, jumlah, pautanMaps, senLaluan, type Laluan, type Lalu, type LaluanBiasa } from '../lib/model'
+import { arahSilap, cariAlamat, idBaru, jumlah, keRumah, pautanMaps, senLaluan, type Laluan, type Lalu, type LaluanBiasa } from '../lib/model'
 import type { LaluanGoogle } from '../lib/stor'
 import { keBlob, keKanvas } from '../lib/imej'
 import { keMeter, km, rm, teksKadar } from '../lib/wang'
@@ -12,14 +12,15 @@ import { MedanTempat, PilihLaluan } from './Peta'
 import { DariScreenshot } from './Screenshot'
 
 export function LaluanHal() {
-  const { t, ubah, bantu, tetapan } = guna(), J = jumlah(t), rumah = tetapan.lokasi.find(l => l.jenis === 'rumah')?.nama, akhir = t.laluan.at(-1)?.ke.trim() ?? '', [ss, setSs] = useState<File | null>(null)
-  const biasa = (b: LaluanBiasa) => ubah(t => { t.laluan.push({ id: idBaru(), tarikh: t.laluan.at(-1)?.tarikh || t.borang.tarikh, dari: b.dari, hentian: [...b.hentian], ke: b.ke, arah: b.ke === rumah ? 'B' : 'P', meter: b.meter, sumber: 'manual', ...b.lalu?.length && { lalu: b.lalu } }) })
+  const { t, ubah, bantu, tetapan, mesej } = guna(), silap = arahSilap(t, tetapan).laluan, J = jumlah(t), rumah = tetapan.lokasi.find(l => l.jenis === 'rumah')?.nama, akhir = t.laluan.at(-1)?.ke.trim() ?? '', [ss, setSs] = useState<File | null>(null)
+  const biasa = (b: LaluanBiasa) => ubah(t => { t.laluan.push({ id: idBaru(), tarikh: t.laluan.at(-1)?.tarikh || t.borang.tarikh, dari: b.dari, hentian: [...b.hentian], ke: b.ke, arah: keRumah(b.ke, tetapan) ? 'B' : 'P', meter: b.meter, sumber: 'manual', ...b.lalu?.length && { lalu: b.lalu } }) })
   const balik = () => ubah(t => { t.laluan.push({ id: idBaru(), tarikh: t.laluan.at(-1)!.tarikh, dari: akhir, hentian: [], ke: rumah!, arah: 'B', meter: 0, sumber: 'manual' }) })
   const tambah = () => ubah(t => { const a = t.laluan.at(-1); t.laluan.push({ id: idBaru(), tarikh: a?.tarikh || t.borang.tarikh, dari: a?.ke || rumah || '', hentian: [], ke: '', arah: 'P', meter: 0, sumber: 'manual' }) })
   return <>
     <div className="kepala"><h1>Laluan</h1><button className="btn biru" onClick={() => bantu('isi')}>Cadang laluan dengan AI</button></div>
     <div className="belon mint jemput"><span>Dah ada laluan dalam Google Maps? Upload screenshot, dan tempat serta km diisi untuk anda.</span><PilihFail terima="image/*" pilih={([f]) => setSs(f)} kelas="btn kuning" anak={<><ImageUp />Upload screenshot</>} /></div>
     {tetapan.laluanBiasa.length > 0 && <section className="kad"><h2><Star />Laluan biasa</h2><div className="cip">{tetapan.laluanBiasa.map(b => <button key={b.id} onClick={() => biasa(b)}><Plus size={16} />{[b.dari, ...b.hentian, b.ke].join(' → ')} ({km(b.meter)} km)</button>)}</div></section>}
+    {silap.length > 0 && <div className="belon coral jemput"><span>{silap.map(l => `${l.dari} → ${l.ke}`).join(', ')} ditanda Pergi, tetapi destinasinya rumah.</span><button className="btn" onClick={() => { const id = silap.map(x => x.id), set = (a: 'P' | 'B') => ubah(t => { for (const x of t.laluan) if (id.includes(x.id)) x.arah = a }); set('B'); mesej('Ditukar kepada Balik (B).', () => set('P')) }}>Tukar ke B</button></div>}
     {t.laluan.length ? t.laluan.map((l, i) => <KadLaluan key={l.id} l={l} i={i} />) : <Kosong n="peta" tajuk="Belum ada laluan"><p>Tambah satu entri untuk setiap destinasi. Contoh: Rumah ke pejabat pelanggan, singgah HQ.</p></Kosong>}
     <button className="btn kuning besar" onClick={tambah}><Plus />Tambah laluan</button>
     {ss && <DariScreenshot fail={ss} tutup={() => setSs(null)} />}
@@ -49,7 +50,7 @@ function KadLaluan({ l, i }: { l: Laluan; i: number }) {
     <div className="laluan-isi"><div>
       <div className="hentian"><i>A</i><MedanTempat label="Dari" nilai={l.dari} tukar={s => tempat(x => { x.dari = s })} /></div>
       {l.hentian.map((h, n) => <div className="hentian" key={n}><i>{H[n]}</i><MedanTempat label="Singgah" nilai={h} tukar={s => tempat(x => { x.hentian[n] = s })} /><span>{n > 0 && <button className="bulat kecil" aria-label="Naikkan hentian" onClick={() => gerak(n, -1)}><ArrowUp /></button>}<button className="bulat kecil" aria-label="Buang hentian" onClick={() => tempat(x => { x.hentian.splice(n, 1) })}><X /></button></span></div>)}
-      <div className="hentian"><i>{H[l.hentian.length]}</i><MedanTempat label="Ke" nilai={l.ke} tukar={s => tempat(x => { x.ke = s })} /></div>
+      <div className="hentian"><i>{H[l.hentian.length]}</i><MedanTempat label="Ke" nilai={l.ke} tukar={s => tempat(x => { x.ke = s; if (keRumah(s, tetapan)) x.arah = 'B' })} /></div>
       {l.hentian.length < 8 && <button className="pautan" onClick={() => tempat(x => { x.hentian.push('') })}><Plus size={18} />Tambah hentian</button>}
       <div className="grid"><Medan label="Tarikh" jenis="date" nilai={l.tarikh} tukar={s => U(x => { x.tarikh = s })} /><Pilih label="Arah" nilai={l.arah} pilihan={[['P', 'Pergi (P)'], ['B', 'Balik (B)']]} tukar={v => U(x => { x.arah = v })} /><MedanNombor label="Jarak (km)" nilai={l.meter} format={n => n ? km(n).replace(/,/g, '') : ''} urai={keMeter} tukar={n => U(x => { x.meter = n; x.sumber = 'manual' })} /><div className="medan"><span className="label">Nilai</span><output className="nilai">{rm(senLaluan(t, l))}</output></div></div>
     </div>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Camera, Check, CloudOff, Eye, EyeOff, Loader, Menu, Save } from 'lucide-react'
 import { Ktx, type Konteks } from './konteks'
-import { duplikasi, isiDariProfil, ringkas, tetapanKosong, tuntutanBaru, type Halaman, type Ringkas, type Tetapan, type Tuntutan } from './lib/model'
+import { baikiTol, duplikasi, isiDariProfil, ringkas, tetapanKosong, tuntutanBaru, type Halaman, type Ringkas, type Tetapan, type Tuntutan } from './lib/model'
 import { adaSesi, dapatUrl, masuk, padamDemo, simpanUrl, storDemo, storGas, urlSah, urlTetap, type Stor } from './lib/stor'
 import { tutupOcr } from './lib/ocr'
 import { Dialog, Ikon, Logo, Medan } from './ui'
@@ -84,7 +84,7 @@ function Dalam({ stor, keluar }: { stor: Stor; keluar: () => void }) {
 
   const pergi = useCallback((h: Halaman) => { location.hash = '/' + h; setMenu(false) }, [])
   const mulaBaharu = (x: Tuntutan) => { letak(x); kotor.current = true; return simpanSekarang() }
-  const bukaId = async (id: string) => letak(await stor.baca(id))
+  const bukaId = async (id: string) => letak(baikiTol(await stor.baca(id)))
   const muatData = useCallback(async () => {
     setMuat('')
     try {

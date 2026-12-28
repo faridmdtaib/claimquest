@@ -41,10 +41,8 @@ export function bacaMuka(sel: Sel[], lebar: number, tinggi: number, muka: number
     const tarikh = iso(+d[3], +d[2], +d[1])
     if (sen === null || !tarikh) return
     const bukanWang = (a: string[]) => a.filter(s => !/^[-+]?\s*RM/i.test(s))
-    const butir = bukanWang(dalam(L.butir, 1e9)).join(' ')
-    const j = /(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(butir)
-    const masa = j ? String((+j[1] % (j[3] ? 12 : 24)) + (/pm/i.test(j[3] ?? '') ? 12 : 0)).padStart(2, '0') + ':' + j[2] : ''
-    const jenis = dalam(L.jenis, L.ref).join(' '), keterangan = dalam(L.ket, L.butir).join(' '), st = dalam(L.status, L.jenis).join(' ')
+    const ketAsal = dalam(L.ket, L.butir).join(' '), masa = jam(bukanWang(dalam(L.butir, 1e9)).join(' ')) || asingMasa(ketAsal).masa
+    const jenis = dalam(L.jenis, L.ref).join(' '), keterangan = asingMasa(ketAsal).nama, st = dalam(L.status, L.jenis).join(' ')
     const ref = dalam(L.ref, L.ket).join('').replace(/\s/g, '')
     const kunci = `${muka}-${i}`
     tx.push({ tarikh, masa, status: st, jenis, ref, keterangan, sen, baki: bk ? keSen(bk.s.replace(/[-+]/g, '')) : null, muka, baris: kunci, tol: ialahTol(st, jenis, keterangan) })
@@ -53,6 +51,11 @@ export function bacaMuka(sel: Sel[], lebar: number, tinggi: number, muka: number
     if (bk) kot('baki', bk.x - 3, bk.y - bk.h - 1, bk.w + 6, bk.h + 4)
   })
   return { tx, kotak, lajur }
+}
+function jam(s: string) { const j = /(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(s); return j ? String((+j[1] % (j[3] ? 12 : 24)) + (/pm/i.test(j[3] ?? '') ? 12 : 0)).padStart(2, '0') + ':' + j[2] : '' }
+/** Nama plaza yang panjang boleh bercantum dengan lajur Details: "PLUS - PLAZA PANJANG 28/12/2026 04:48 PM". */
+export function asingMasa(s: string): { nama: string; masa: string } {
+  const m = /^(.*\S)\s*\b\d{1,2}\/\d{1,2}\/\d{4}\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?)\s*$/i.exec(s); return m ? { nama: m[1], masa: jam(m[2]) } : { nama: s, masa: '' }
 }
 export function ialahTol(status: string, jenis: string, ket: string) {
   return /^success/i.test(status) && /rfid|paydirect|toll|tol\b/i.test(jenis) && !/fuel|petrol|parking|parkir|reload|top.?up|refund/i.test(jenis + ' ' + ket)

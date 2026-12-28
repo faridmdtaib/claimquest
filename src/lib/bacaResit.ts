@@ -7,7 +7,7 @@ const BLN = ['jan', 'feb', 'mar|mac', 'apr', 'may|mei', 'jun', 'jul', 'aug|ogo',
 
 export function cariTarikh(t: string): string {
   for (const re of [/\b(\d{1,2})\s?[/.\-]\s?(\d{1,2})\s?[/.\-]\s?(20\d{2}|\d{2})\b/g, /\b([0-3]\d)([01]\d)(20\d{2})\b/g]) for (const m of t.matchAll(re)) { const d = iso(+m[3], +m[2], +m[1]); if (d) return d }
-  const s = /\b(20\d{2})-(\d{2})-(\d{2})\b/.exec(t); if (s) { const d = iso(+s[1], +s[2], +s[3]); if (d) return d }
+  const s = /\b(20\d{2})[-./](\d{2})[-./](\d{2})\b/.exec(t); if (s) { const d = iso(+s[1], +s[2], +s[3]); if (d) return d }
   const m = /\b(\d{1,2})[\s-]([a-z]{3})[a-z]*[\s-,]+(20\d{2}|\d{2})\b/i.exec(t)
   if (m) { const b = BLN.findIndex(x => new RegExp('^(' + x + ')$', 'i').test(m[2])); if (b >= 0) return iso(+m[3], b + 1, +m[1]) ?? '' }
   return ''
@@ -30,7 +30,7 @@ export function tekaResit(teks: string): TekaanResit {
   const kategori = /park(ing|ir)|letak\s*kereta|majlis\s*bandaraya|majlis\s*perbandaran/i.test(teks) ? 'parking' as const : 'makan' as const
   const buang = /invoice|receipt|resit|order|please|pick\s*up|number|w[il1]-?f|connect|phone|tel\b|www|http|displayed|counter|thank|no\.?\s*\d|^\W*\d+\W*$|jalan|jln|cash|table|ticket/i
   const nama = (kategori === 'parking' ? L.find(b => /majlis|bandaraya|parking|parkir/i.test(b)) : undefined)
-    ?? L.slice(0, 14).find(b => /bistro|restoran|restaurant|caf[eé]|kafe|kopitiam|kfc|mcdonald|sdn|bhd|enterprise|corner|bakery|food/i.test(b) && !/www|http|com\W*my|w[il1]-?f|free|connect/i.test(b))
+    ?? L.slice(0, 14).find(b => /bistro|restoran|restaurant|coffee|caf[eé]|kafe|kopitiam|kfc|mcdonald|sdn|bhd|enterprise|corner|bakery|food/i.test(b) && !/www|http|com\W*my|w[il1]-?f|free|connect/i.test(b))
     ?? L.slice(0, 10).find(b => !buang.test(b) && (b.match(/[a-z]/gi)?.length ?? 0) >= 4) ?? ''
   // Masa di sebelah tarikh didahulukan; masa lain mungkin waktu operasi atau bacaan silap.
   const d = L.findIndex(b => cariTarikh(b)), J = /\b([01]?\d|2[0-3])[:.]([0-5]\d)(?::\d{2})?\s*([ap]m)\b|\b([01]?\d|2[0-3]):([0-5]\d)\b/i, dekat = d < 0 ? null : J.exec(L.slice(d, d + 3).join('\n')) ?? J.exec(L[d - 1] ?? ''), m = dekat ?? J.exec(teks), j = m && [m[0], m[1] ?? m[4], '', m[3]]
