@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from 'react'
-import { LocateFixed, Minus, Plus, Search, Undo2 } from 'lucide-react'
+import { LocateFixed, MapPin, Minus, Plus, Search, Undo2 } from 'lucide-react'
 import { guna } from '../konteks'
 import { bacaLL, dariDunia, dekat, dunia, muatkan, nyahkod, SAIZ, sisipLalu, teksLL, type LL } from '../lib/geo'
 import { cariAlamat, type Lalu, type Laluan } from '../lib/model'
-import type { LaluanGoogle, TempatGoogle } from '../lib/stor'
+import { cariTempat, pecahAlamat, type TempatJumpa } from '../lib/cari'
+import type { LaluanGoogle } from '../lib/stor'
 import { km } from '../lib/wang'
 import { Dialog, Medan } from '../ui'
 
@@ -43,11 +44,12 @@ function PetaKetik({ awal, garis = [], penanda = [], lalu = [], ketik, label }: 
 
 /** Cari satu tempat: alamat, nama, pautan Google Maps, atau lokasi semasa. Pin boleh dibetulkan atas peta. */
 export function CariTempat({ tajuk, awal = '', koordinat, siap, tutup }: { tajuk: string; awal?: string; koordinat?: string; siap: (t: { alamat: string; koordinat?: string }) => void; tutup: () => void }) {
-  const { stor } = guna(), [q, setQ] = useState(awal), [hasil, setHasil] = useState<TempatGoogle[] | null>(null), [sibuk, setSibuk] = useState(''), [ralat, setRalat] = useState('')
-  const [pin, setPin] = useState<TempatGoogle | null>(() => { const p = bacaLL(koordinat); return p && { alamat: awal, lat: p[0], lng: p[1] } }), [mula, setMula] = useState<Paparan | null>(() => { const p = bacaLL(koordinat); return p && { pusat: p, zum: 16 } })
-  const pilih = (t: TempatGoogle) => { setPin(t); setMula({ pusat: [t.lat, t.lng], zum: 16 }); setHasil(null) }
+  const { stor, tetapan } = guna(), [q, setQ] = useState(awal), [hasil, setHasil] = useState<TempatJumpa[] | null>(null), taip = pecahAlamat(q).teks, [sibuk, setSibuk] = useState(''), [ralat, setRalat] = useState('')
+  const [pin, setPin] = useState<TempatJumpa | null>(() => { const p = bacaLL(koordinat); return p && { alamat: awal, lat: p[0], lng: p[1] } }), [mula, setMula] = useState<Paparan | null>(() => { const p = bacaLL(koordinat); return p && { pusat: p, zum: 16 } })
+  const pilih = (t: TempatJumpa) => { setPin(t); setMula({ pusat: [t.lat, t.lng], zum: t.anggaran ? 15 : 16 }); setHasil(null) }
+  const sendiri = () => { const d = hasil?.[0], r = bacaLL(tetapan.lokasi.find(l => l.koordinat)?.koordinat); setPin(null); setHasil(null); setRalat(''); setMula(d ? { pusat: [d.lat, d.lng], zum: 14 } : { pusat: r ?? [3.139, 101.687], zum: 11 }) }
   const jalan = async (s: string, f: () => Promise<void>) => { setSibuk(s); setRalat(''); try { await f() } catch (e: any) { setRalat(e.message) } finally { setSibuk('') } }
-  const cari = (e: FormEvent) => { e.preventDefault(); void jalan('Mencari…', async () => { setPin(null); setHasil(null); const h = await stor.cari(q.trim()); if (h.length === 1) pilih(h[0]); else setHasil(h) }) }
+  const cari = (e: FormEvent) => { e.preventDefault(); void jalan('Mencari…', async () => { setPin(null); setMula(null); setHasil(null); const h = await cariTempat(stor, q); if (h.length === 1) pilih(h[0]); else setHasil(h) }) }
   const gps = () => jalan('Mencari lokasi anda…', async () => {
     const p = await new Promise<GeolocationPosition>((ok, x) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(ok, e => x(new Error(e.code === 1 ? 'Akses lokasi ditolak. Benarkan lokasi dalam tetapan pelayar, atau cari alamat.' : 'Lokasi tak dapat dikesan. Cari alamat sebaliknya.')), { enableHighAccuracy: true, timeout: 15000 }) : x(new Error('Pelayar ini tak menyokong lokasi.')))
     const ll: LL = [p.coords.latitude, p.coords.longitude]; pilih((await stor.cari(teksLL(ll)))[0] ?? { alamat: teksLL(ll), lat: ll[0], lng: ll[1] })
@@ -55,12 +57,13 @@ export function CariTempat({ tajuk, awal = '', koordinat, siap, tutup }: { tajuk
   return <Dialog tajuk={tajuk} tutup={tutup}><div className="isi">
     {stor.demo ? <p className="belon coral">Carian Google Maps tak aktif dalam mod demo. Alamat masih boleh ditaip.</p> : <button className="btn biru" disabled={!!sibuk} onClick={gps}><LocateFixed />Saya di sini sekarang (GPS)</button>}
     <form onSubmit={cari}><div className="medan"><label htmlFor="cari-tempat">Alamat, nama tempat atau pautan Google Maps</label><div className="input"><input id="cari-tempat" value={q} autoComplete="off" onChange={e => setQ(e.target.value)} placeholder="Contoh: No 1, Jalan Contoh, Shah Alam" /></div></div>
-      <div className="butang">{!stor.demo && <button className="btn kuning" disabled={!!sibuk || q.trim().length < 3}><Search />Cari</button>}{!pin && <button type="button" className="btn" disabled={!q.trim() || /^https?:/i.test(q.trim())} onClick={() => siap({ alamat: q.trim() })}>Guna teks ini sahaja</button>}</div></form>
-    {!stor.demo && !pin && !hasil && !sibuk && <p className="lembut">Tak jumpa? Buka tempat itu dalam Google Maps, tekan Kongsi, salin pautan dan tampal di sini.</p>}
+      <div className="butang">{!stor.demo && <button className="btn kuning" disabled={!!sibuk || q.trim().length < 3}><Search />Cari</button>}{!pin && <button type="button" className="btn" disabled={!taip} onClick={() => siap({ alamat: taip })}>Guna teks ini sahaja</button>}</div></form>
+    {!stor.demo && !mula && !sibuk && <button type="button" className="btn" onClick={sendiri}><MapPin />Pilih sendiri atas peta</button>}
+    {!stor.demo && !mula && !hasil && !sibuk && <p className="lembut">Tak jumpa? Buka tempat itu dalam Google Maps, tekan Kongsi, salin pautan dan tampal di sini.</p>}
     {sibuk && <p role="status">{sibuk}</p>}{ralat && <p className="teks-ralat" role="alert">{ralat}</p>}
-    {hasil && (hasil.length ? <ul className="hasil-cari">{hasil.map((h, i) => <li key={i}><button className="btn" onClick={() => pilih(h)}>{h.alamat}</button></li>)}</ul> : <p>Tiada hasil. Cuba alamat lebih lengkap atau tampal pautan Google Maps.</p>)}
-    {pin && mula && <><p><b>{pin.alamat || teksLL([pin.lat, pin.lng])}</b></p><p className="lembut">Pin tak tepat? Ketik tempat yang betul atas peta.</p><PetaKetik label="Peta lokasi" awal={mula} penanda={[[pin.lat, pin.lng]]} ketik={p => setPin({ ...pin, lat: p[0], lng: p[1] })} />
-      <button className="btn kuning besar" onClick={() => siap({ alamat: pin.alamat || q.trim(), koordinat: teksLL([pin.lat, pin.lng]) })}>Guna tempat ini</button></>}
+    {hasil && (hasil.length ? <ul className="hasil-cari">{hasil.map((h, i) => <li key={i}><button className="btn" onClick={() => pilih(h)}>{h.anggaran ? <span>{h.dekat}<small>Kawasan sahaja. Anda tetapkan pin.</small></span> : h.alamat}</button></li>)}</ul> : <p>Tiada hasil. Tampal pautan Google Maps, atau pilih sendiri atas peta.</p>)}
+    {mula && <>{pin && <p><b>{pin.alamat || taip || teksLL([pin.lat, pin.lng])}</b></p>}{!pin ? <p className="belon mint">Seret dan zum peta, kemudian ketik tempat yang sebenar.</p> : pin.anggaran ? <p className="belon coral">Google cuma jumpa kawasannya: {pin.dekat}. Zum masuk dan ketik tempat yang sebenar.</p> : <p className="lembut">Pin tak tepat? Ketik tempat yang betul atas peta.</p>}<PetaKetik label="Peta lokasi" awal={mula} penanda={pin && !pin.anggaran ? [[pin.lat, pin.lng]] : []} ketik={p => setPin({ alamat: pin?.alamat || taip, lat: p[0], lng: p[1] })} />
+      <button className="btn kuning besar" disabled={!pin || pin.anggaran} onClick={() => pin && siap({ alamat: pin.alamat || taip || teksLL([pin.lat, pin.lng]), koordinat: teksLL([pin.lat, pin.lng]) })}>Guna tempat ini</button></>}
   </div></Dialog>
 }
 

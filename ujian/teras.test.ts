@@ -5,6 +5,7 @@ import { bacaLL, dariDunia, dunia, muatkan, nyahkod, sisipLalu } from '../src/li
 import { cariAlamat, isiDariProfil, lengkapTetapan, profilLengkap } from '../src/lib/model'
 import { tekaPeta } from '../src/lib/bacaPeta'
 import { kotakTanda, laluanTanda, tambahGaris, tandaSah } from '../src/lib/tanda'
+import { cariTempat, pecahAlamat } from '../src/lib/cari'
 import { tekaResit, cariTarikh } from '../src/lib/bacaResit'
 import { laluanTempatan, tapis } from '../src/lib/ai'
 import { bacaMuka, ialahTol, type Sel } from '../src/lib/tng'
@@ -93,6 +94,24 @@ describe('screenshot Google Maps', () => {
     expect(h).toMatchObject({ meter: 90000, minit: 110 }); expect(h.tempat).toEqual([{ teks: 'Your location', jenis: 'peranti' }, { teks: 'Work', jenis: 'pejabat' }, { teks: 'Klinik Contoh Sdn Bhd' }])
     expect(tekaPeta('Rumah\nTambah hentian\nHQ', '18 min (15.1 km)').tempat.map(x => x.teks)).toEqual(['Rumah']) // HQ dua huruf: pengguna isi
     expect(tekaPeta('', '18 min (15.1 km)\n25 min 17,4 km\n20 km').calon).toEqual([15100, 17400]); expect(tekaPeta('', '5 km\n10 km').meter).toBe(0); expect(tekaPeta('', '2 jam 5 min 1,204 km')).toMatchObject({ meter: 1204000, minit: 125 })
+  })
+})
+describe('carian tempat', () => {
+  const A = 'Syarikat Contoh Sdn Bhd, 9, Jalan Rekaan N 1/N, Seksyen 1, 40000 Shah Alam', T = (alamat: string, lat = 3, lng = 101) => ({ alamat, lat, lng })
+  const olok = (cari: Record<string, any[]>, jarak?: any) => { const q: string[] = []; return { q, s: { cari: async (x: string) => { q.push(x); return cari[x] ?? [] }, jarak: async () => { if (!jarak) throw new Error('tiada'); return { semakPada: '', laluan: [jarak] } } } as any } }
+  it('pecah nama, alamat dan kawasan', () => {
+    expect(pecahAlamat(A)).toEqual({ teks: A.replace('N 1/N', 'N1/N'), alamat: '9, Jalan Rekaan N1/N, Seksyen 1, 40000 Shah Alam', jalan: 'Jalan Rekaan N1/N', kawasan: 'Seksyen 1, 40000 Shah Alam' })
+    expect(pecahAlamat('Klinik Contoh\nIpoh https://maps.app.goo.gl/x').teks).toBe('Klinik Contoh, Ipoh')
+  })
+  it('nama syarikat dijumpai melalui Directions', async () => {
+    const h = await cariTempat(olok({}, { titik: [[3.05, 101.5]], alamat: ['9, Jalan Rekaan N1/N, Shah Alam'] }).s, A); expect(h).toEqual([{ alamat: pecahAlamat(A).teks, lat: 3.05, lng: 101.5 }])
+  })
+  it('alamat tanpa nama didahulukan daripada kawasan', async () => {
+    const h = await cariTempat(olok({ [pecahAlamat(A).teks]: [T('Shah Alam', 3.1)], [pecahAlamat(A).alamat]: [T('9, Jln Rekaan N1/N, Shah Alam', 3.05)] }).s, A); expect(h.map(x => [x.lat, !!x.anggaran])).toEqual([[3.05, false], [3.1, true]])
+  })
+  it('kawasan sahaja ditanda anggaran; pautan gagal guna teks', async () => {
+    const o = olok({ [pecahAlamat(A).kawasan]: [T('Seksyen 1, Shah Alam')] }); expect(await cariTempat(o.s, A + ' https://maps.app.goo.gl/x')).toEqual([{ ...T(pecahAlamat(A).teks), anggaran: true, dekat: 'Seksyen 1, Shah Alam' }]); expect(o.q[0]).toBe('https://maps.app.goo.gl/x')
+    await expect(cariTempat(olok({}).s, 'https://maps.app.goo.gl/x')).rejects.toThrow(/Pautan/); const s = olok({ Ipoh: [T('Ipoh')] }); expect(await cariTempat(s.s, 'Ipoh')).toEqual([T('Ipoh')]); expect(s.q).toEqual(['Ipoh'])
   })
 })
 describe('tandatangan', () => {
