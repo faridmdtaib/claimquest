@@ -21,6 +21,8 @@ Dashboard tuntutan perjalanan untuk seorang pengguna: isi borang, kira mileage, 
    - Who has access: **Anyone**. Laman perlu boleh menghubungi backend; setiap permintaan data masih memerlukan log masuk.
 6. Salin URL yang berakhir dengan `/exec`.
 
+Kod dan langkah yang sama ada pada skrin log masuk laman: **Kali pertama? Belum ada ID?** > **Salin Code.gs**.
+
 Bila `Code.gs` berubah: tampal kod baharu, simpan, kemudian **Deploy > Manage deployments > Edit > Version: New version > Deploy**. URL kekal sama.
 
 ## 2. Terbitkan laman

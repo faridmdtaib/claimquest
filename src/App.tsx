@@ -15,6 +15,7 @@ import { Eksport } from './halaman/Eksport'
 import { Daftar, TetapanHal } from './halaman/Tetapan'
 import { Imbas } from './halaman/Imbas'
 import { Pembantu } from './halaman/Pembantu'
+import { Pasang } from './halaman/Pasang'
 
 const HAL: [Halaman, string, string][] = [['ringkasan', 'Ringkasan', 'rumah'], ['borang', 'Borang', 'borang'], ['laluan', 'Laluan', 'peta'], ['tol', 'Tol TNG', 'tng'], ['resit', 'Resit', 'resit'], ['eksport', 'Eksport PDF', 'pdf']]
 const hash = (): Halaman => { const h = location.hash.replace(/^#\/?/, '') as Halaman; return ['tuntutan', 'tetapan', ...HAL.map(x => x[0])].includes(h) ? h : 'ringkasan' }
@@ -42,7 +43,7 @@ function BorangMasuk({ siap }: { siap: () => void }) {
     {mintaUrl ? !urlTetap && <Medan label="URL Apps Script (sekali sahaja)" nilai={url} tukar={setUrl} jenis="url" contoh="https://script.google.com/macros/s/…/exec" /> : !urlTetap && <button type="button" className="pautan" onClick={() => setMintaUrl(true)}>Tukar URL Apps Script</button>}
     {ralat && <p className="teks-ralat" role="alert">{ralat}</p>}
     <button className="btn kuning besar" disabled={sibuk}>{sibuk ? 'Sekejap…' : 'Masuk'}</button>
-    <details><summary>Kali pertama? Belum ada ID?</summary><p className="lembut">Buka Google Sheet ClaimQuest anda, menu ClaimQuest, kemudian Tetapkan ID dan kata laluan. Lepas log masuk, anda akan daftar nama, kenderaan, rumah dan pejabat.</p></details>
+    <details><summary>Kali pertama? Belum ada ID?</summary><Pasang /></details>
   </form>
 }
 function Masuk({ siap, demo }: { siap: () => void; demo: () => void }) {
