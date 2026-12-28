@@ -192,6 +192,7 @@ def ikon():
     o['tol'] = i
     i, d = I(); G2 = h('#d5dbe8'); d.rectangle((7, 11, 9, 24), fill=G2, outline=N); d.rectangle((4, 2, 12, 11), fill=G2, outline=N); d.rectangle((6, 1, 7, 7), fill=(0, 0, 0, 0)); d.rectangle((9, 1, 10, 7), fill=(0, 0, 0, 0)); d.line((6, 7, 7, 7), fill=N); d.line((9, 7, 10, 7), fill=N); d.rectangle((18, 12, 20, 24), fill=G2, outline=N); d.ellipse((15, 1, 23, 13), fill=G2, outline=N); o['makan'] = i
     i, d = I(); d.rectangle((11, 18, 14, 25), fill=h('#9aa7c2'), outline=N); d.rounded_rectangle((3, 1, 22, 19), 3, fill=B, outline=N); d.rounded_rectangle((5, 3, 20, 17), 2, outline=P); d.rectangle((9, 5, 10, 15), fill=P); d.rectangle((9, 5, 15, 6), fill=P); d.rectangle((9, 10, 15, 11), fill=P); d.rectangle((15, 6, 16, 10), fill=P); o['parking'] = i
+    i, d = I(); d.rectangle((1, 5, 3, 23), fill=h('#9a6a3a'), outline=N); d.rectangle((3, 14, 24, 19), fill=B, outline=N); d.rectangle((4, 10, 10, 14), fill=P, outline=N); d.rectangle((10, 11, 24, 15), fill=C, outline=N); d.rectangle((22, 19, 24, 23), fill=h('#9a6a3a'), outline=N); d.rectangle((17, 3, 21, 4), fill=K); d.line((21, 4, 17, 8), fill=K); d.rectangle((17, 8, 21, 9), fill=K); o['hotel'] = i
     i, d = I(); d.polygon([(13, 2), (16, 10), (24, 13), (16, 16), (13, 24), (10, 16), (2, 13), (10, 10)], fill=K, outline=N); d.rectangle((21, 2, 22, 5), fill=K); d.rectangle((20, 3, 23, 4), fill=K); o['bintang'] = i
     return o
 def simpan(im, n, z=1): im.resize((im.width * z, im.height * z), Image.NEAREST).save(os.path.join(OUT, n), optimize=True)

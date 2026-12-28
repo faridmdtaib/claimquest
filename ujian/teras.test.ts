@@ -182,13 +182,13 @@ import { PDFDocument } from 'pdf-lib'
 import { homografi } from '../src/lib/imej'
 describe('PDF', () => {
   it('halaman sambungan, semua item sekali sahaja, jumlah pada halaman akhir', async () => {
-    const t = contoh(); t.laluan.forEach(l => { delete l.peta }); t.resit.forEach(r => { r.muka = [] }); t.tol = Array.from({ length: 27 }, (_, i) => ({ ...t.tol[0], id: 't' + i, masa: '10:' + String(i).padStart(2, '0'), plaza: `PLAZA${String(i).padStart(2, '0')}`, penyata: undefined }))
+    const t = contoh(); t.laluan.forEach(l => { delete l.peta }); t.resit.forEach(r => { r.muka = [] }); t.tol = Array.from({ length: 33 }, (_, i) => ({ ...t.tol[0], id: 't' + i, masa: '10:' + String(i).padStart(2, '0'), plaza: `PLAZA${String(i).padStart(2, '0')}`, penyata: undefined }))
     t.borang.tujuan = 'panjang → "petikan" 漢字 '.repeat(20)
     expect(susunBorang(barisBorang(t)).muka).toBe(3)
     const u = await binaPdf(t, tetapanKosong(), async () => { throw 0 }, { draf: true }); expect((await PDFDocument.load(u)).getPageCount()).toBe(3)
     const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs'); const d = await getDocument({ data: u }).promise
     let s = ''; for (let i = 1; i <= 3; i++) s += (await (await d.getPage(i)).getTextContent()).items.map((x: any) => x.str).join(' ') + '\f'
-    for (let i = 0; i < 27; i++) expect(s.split(`PLAZA${String(i).padStart(2, '0')}`)).toHaveLength(2)
+    for (let i = 0; i < 33; i++) expect(s.split(`PLAZA${String(i).padStart(2, '0')}`)).toHaveLength(2)
     expect(s.split('Subtotal')).toHaveLength(2); expect(s.split('\f')[2]).toContain('Subtotal'); expect(s).toContain('Page 3 of 3')
   })
   it('tujuh tol kekal satu muka', async () => {
@@ -197,4 +197,33 @@ describe('PDF', () => {
   })
   it('balut perkataan panjang', () => { expect(balut({ widthOfTextAtSize: s => s.length }, 'abcdefgh ij', 1, 5)).toEqual(['abcde', 'fgh', 'ij']) })
   it('homografi tepat pada bucu', () => { const p = [{ x: 1, y: 2 }, { x: 9, y: 1 }, { x: 8, y: 9 }, { x: 2, y: 7 }], f = homografi(p); [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], i) => { const [x, y] = f(u, v); expect(x).toBeCloseTo(p[i].x); expect(y).toBeCloseTo(p[i].y) }) })
+})
+
+import { hariClaim, malam, susunHotel, teksInap } from '../src/lib/model'
+import { tekaHotel } from '../src/lib/bacaResit'
+describe('hotel', () => {
+  const agoda = (hotel = 'Hotel Name Hotel Contoh Indah') => `Booking No. 1234567890 Payment Date February 6, 2026\nAddress: Agoda Company Pte, Ltd.\nReceipt\nName Faris Contoh\nDescription Amount\n${hotel}\nPeriod February 4, 2026 - February 9, 2026 (5\nnight(s))\nRoom Type Standard Room\n# of Rms. 1\n# of Extra 0\nBeds\nTotal Charge MYR 602.30\nThis receipt is automatically generated.`
+  it('baca resit Agoda: tarikh menginap, bukan tarikh bayar', () => {
+    expect(tekaResit(agoda())).toMatchObject({ kategori: 'hotel', kedai: 'Hotel Contoh Indah', tarikh: '2026-02-04', keluar: '2026-02-09', bilik: 1, sen: 60230 })
+  })
+  it('baca pengesahan gaya Booking.com', () => {
+    expect(tekaResit('Booking.com\nBooking confirmation\nResort Contoh Damai\nAddress: 1 Jalan Contoh\nCheck-in\nWednesday, 30 December 2026\nCheck-out\nFriday, 1 January 2027\n2 nights, 2 rooms\nPrice\nRM 400.00\nTotal price RM 424.00')).toMatchObject({ kategori: 'hotel', kedai: 'Resort Contoh Damai', tarikh: '2026-12-30', keluar: '2027-01-01', bilik: 2, sen: 42400 })
+    expect(tekaResit('Booking.com\nHotel Contoh\nCHECK-IN CHECK-OUT ROOMS / NIGHTS\n14 19 1 / 5\nDECEMBER DECEMBER\n2026\nTotal Price MYR 1,250.50')).toMatchObject({ tarikh: '2026-12-14', keluar: '2026-12-19', bilik: 1, sen: 125050 })
+  })
+  it('mata wang asing dibiarkan kosong; resit makan di hotel bukan penginapan', () => {
+    expect(tekaHotel('Agoda\nHotel Name Hotel Contoh\nPeriod February 4, 2026 - February 5, 2026\nTotal Charge USD 50.00')).toMatchObject({ sen: 0 })
+    expect(tekaResit('HOTEL CONTOH CAFE\n05/01/2026\nNasi 12.00\nTOTAL RM 12.00').kategori).toBe('makan')
+  })
+  const ada = () => { const t = contoh(); t.resit.push({ id: 'h', kategori: 'hotel', tarikh: t.borang.tarikh, keluar: new Date(Date.parse(t.borang.tarikh) + 2 * 864e5).toISOString().slice(0, 10), kedai: 'Hotel Contoh', bilik: 2, jenisMakan: 'Lunch', tempoh: '', sen: 30000, pecahan: [], muka: [{ fail: 'x' }] }); return t }
+  it('masuk jumlah, borang dan hari claim', () => {
+    const a = jumlah(contoh()), t = ada(), j = jumlah(t), h = susunHotel(t.resit)[0]
+    expect([j.hotel, j.subtotal - a.subtotal, malam(h), teksInap(h), hariClaim(t).size >= 3]).toEqual([30000, 30000, 2, ' (3D2N, 2 rooms)', true])
+    expect(barisBorang(t).hotel).toEqual([{ tarikh: h.tarikh, butiran: 'Hotel Contoh (3D2N, 2 rooms)', sen: 30000 }])
+    expect(susunBorang(barisBorang(contoh())).muat.hotel).toBe(0); expect(susunBorang(barisBorang(t)).muat.hotel).toBe(3)
+  })
+  it('amaran jika hotel di luar tarikh perjalanan', () => {
+    const luar = (t: Tuntutan) => semak(t).some(i => /^Resit hotel .*luar tarikh/.test(i.mesej)), t = ada(); expect(luar(t)).toBe(false)
+    Object.assign(t.resit.at(-1)!, { tarikh: '2024-01-01', keluar: '2024-01-03' }); expect(luar(t)).toBe(true)
+  })
+  it('daftar keluar tak sah ialah ralat', () => { const t = ada(); t.resit.at(-1)!.keluar = t.borang.tarikh; expect(semak(t).some(i => /^Resit hotel .*daftar keluar/.test(i.mesej) && i.tahap === 'ralat')).toBe(true) })
 })

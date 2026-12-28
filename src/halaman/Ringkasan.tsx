@@ -20,7 +20,7 @@ function Lakaran({ laluan }: { laluan: Laluan[] }) {
 export function Ringkasan() {
   const { t, tetapan, baharu, imbas, pergi, bantu, daftar } = guna(), J = jumlah(t), S = status(t, tetapan), isu = semak(t, tetapan)
   const utama = isu.find(i => i.tahap === 'ralat') ?? isu.find(i => i.mesej.includes('Resit')) ?? isu[0]
-  const kad: [string, number, string, Halaman, string][] = [['Mileage', J.mileage, 'meter', 'laluan', 'mint'], ['Tol', J.tol, 'tol', 'tol', 'biru'], ['Makan', J.makan, 'makan', 'resit', 'coral'], ['Parking', J.parking, 'parking', 'resit', 'mint']]
+  const kad: [string, number, string, Halaman, string][] = [['Mileage', J.mileage, 'meter', 'laluan', 'mint'], ['Tol', J.tol, 'tol', 'tol', 'biru'], ['Makan', J.makan, 'makan', 'resit', 'coral'], ['Parking', J.parking, 'parking', 'resit', 'mint'], ['Hotel', J.hotel, 'hotel', 'resit', 'biru']]
   return <>
     <div className="kepala"><h1>Tuntutan saya</h1><button className="btn kuning" onClick={() => baharu().catch(() => {})}><Plus />Tuntutan baru</button></div>
     {!profilLengkap(tetapan) && <div className="belon coral jemput"><span>Profil belum lengkap. Daftar diri, kenderaan, rumah dan pejabat sekali sahaja.</span><button className="btn kuning" onClick={daftar}>Daftar profil</button></div>}

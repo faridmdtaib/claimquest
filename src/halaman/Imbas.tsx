@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { ArrowLeft, Camera, Flashlight, Image, Plus, RotateCw, Save, Scan, X } from 'lucide-react'
 import { guna } from '../konteks'
-import { idBaru, type Resit } from '../lib/model'
+import { idBaru, malam, type Resit } from '../lib/model'
 import { tapis } from '../lib/ai'
 import { tekaResit } from '../lib/bacaResit'
-import { bukaPdf, lukisMuka } from '../lib/pdfjs'
+import { bukaPdf, lukisMuka, teksMuka } from '../lib/pdfjs'
 import { keBlob, keKanvas, penuh, proses, putar, type Kontras, type Titik } from '../lib/imej'
 import { ocr } from '../lib/ocr'
 import { keSen, nilai, rm } from '../lib/wang'
@@ -13,8 +13,9 @@ import { Pilih, PilihFail, Senarai } from '../ui'
 import { BorangResit } from './BorangResit'
 import robot from '../aset/robot-biasa.png'
 
-interface Muka { siap: Blob; asal?: Blob }
-type Giliran = { b: Blob; bucu: Titik[] }
+interface Muka { siap: Blob; asal?: Blob; teks?: string }
+/** teks: teks asal PDF, lebih tepat daripada OCR. */
+type Giliran = { b: Blob; bucu: Titik[]; teks?: string }
 export function Imbas({ resit: sasaran, kamera, tutup }: { resit?: string; kamera?: boolean; tutup: () => void }) {
   const { t, ubah, tambahFail, mesej, buangFail, tanya } = guna()
   const [tahap, setTahap] = useState<'kamera' | 'pilih' | 'sunting' | 'semak'>(kamera ? 'kamera' : 'pilih'), [g, setG] = useState<Giliran[]>([]), [muka, setMuka] = useState<Muka[]>([]), [sibuk, setSibuk] = useState('')
@@ -22,14 +23,14 @@ export function Imbas({ resit: sasaran, kamera, tutup }: { resit?: string; kamer
     setSibuk('Membuka fail…'); const o: Giliran[] = []
     for (const x of f.slice(0, 20)) try {
       if (x.size > 25e6) throw new Error('terlalu besar (had 25 MB)')
-      if (x.type === 'application/pdf' || /\.pdf$/i.test(x.name)) { const d = await bukaPdf(await x.arrayBuffer()); for (let n = 1; n <= Math.min(d.numPages, 20); n++) o.push({ b: await keBlob(await lukisMuka(d, n, 1800), 'image/jpeg', .92), bucu: penuh() }); void d.loadingTask.destroy() }
+      if (x.type === 'application/pdf' || /\.pdf$/i.test(x.name)) { const d = await bukaPdf(await x.arrayBuffer()); for (let n = 1; n <= Math.min(d.numPages, 20); n++) o.push({ b: await keBlob(await lukisMuka(d, n, 1800), 'image/jpeg', .92), bucu: penuh(), teks: await teksMuka(d, n).catch(() => '') }); void d.loadingTask.destroy() }
       else o.push({ b: await keBlob(await keKanvas(x), 'image/jpeg', .9), bucu: penuh() })
     } catch (e: any) { mesej(`${x.name}: ${e.message}`) }
     setSibuk(''); if (o.length) { setG(a => [...o, ...a]); setTahap('sunting') }
   }
   const muatNaik = async (m: Muka[], nama: string) => { const naik: string[] = []; try { const o = []; for (const x of m) { const fail = await tambahFail(x.siap, nama); naik.push(fail); const asal = x.asal && await tambahFail(x.asal, nama + ' (asal)'); if (asal) naik.push(asal); o.push(asal ? { fail, asal } : { fail }) } return o } catch (e) { buangFail(naik); throw e } }
   const siapSunting = async (m: Muka) => {
-    const semua = [...muka, m], baki = g.slice(1); setMuka(semua); setG(baki)
+    const semua = [...muka, { ...m, teks: g[0].teks }], baki = g.slice(1); setMuka(semua); setG(baki)
     if (!sasaran) return setTahap('semak')
     if (baki.length) return
     setSibuk('Menyimpan resit…')
@@ -106,11 +107,11 @@ function Semak({ muka, baki, simpan, semula, tambah, t }: { muka: Muka[]; baki: 
   useEffect(() => {
     let hidup = true; setTeks(null)
     ;(async () => {
-      let s = ''; try { for (const [i, m] of muka.entries()) s += await ocr(m.siap, p => hidup && setMaju((i + p) / muka.length)) + '\n' } catch { s = '' }
+      let s = ''; try { for (const [i, m] of muka.entries()) s += (m.teks || await ocr(m.siap, p => hidup && setMaju((i + p) / muka.length))) + '\n' } catch { s = '' }
       if (!hidup) return; s = s.trim(); setTeks(s); const x = tekaResit(s); setCalon(x.calon)
       if (s && !sentuh.current) {
         const sama = x.sen ? tanpaBukti.find(y => y.kategori === x.kategori && y.sen === x.sen) : undefined
-        if (sama) pilihPadan(sama.id); else setR(r => ({ ...r, kategori: x.kategori, tarikh: x.tarikh || r.tarikh, kedai: x.kedai, sen: x.sen, jenisMakan: x.jenisMakan, tempoh: x.tempoh }))
+        if (sama) pilihPadan(sama.id); else setR(r => ({ ...r, kategori: x.kategori, tarikh: x.tarikh || r.tarikh, kedai: x.kedai, sen: x.sen, jenisMakan: x.jenisMakan, tempoh: x.tempoh, ...x.kategori === 'hotel' && { keluar: x.keluar, bilik: x.bilik } }))
         sentuh.current = false
       }
     })(); return () => { hidup = false }
@@ -120,16 +121,16 @@ function Semak({ muka, baki, simpan, semula, tambah, t }: { muka: Muka[]; baki: 
     setSibuk(true)
     try {
       const h = await stor.ai('resit', izin), o: NonNullable<typeof cad> = [], sen = h.jumlah ? keSen(h.jumlah) : null
-      if (h.kategori && h.kategori !== r.kategori) o.push(['Kategori', r.kategori, h.kategori, r => { r.kategori = h.kategori! }])
+      if (h.kategori && h.kategori !== r.kategori && r.kategori !== 'hotel') o.push(['Kategori', r.kategori, h.kategori, r => { r.kategori = h.kategori! }])
       if (h.kedai && h.kedai !== r.kedai) o.push(['Kedai', r.kedai, h.kedai, r => { r.kedai = h.kedai! }])
-      if (h.tarikh && h.tarikh !== r.tarikh) o.push(['Tarikh', dmy(r.tarikh), dmy(h.tarikh), r => { r.tarikh = h.tarikh! }])
+      if (h.tarikh && h.tarikh !== r.tarikh && r.kategori !== 'hotel') o.push(['Tarikh', dmy(r.tarikh), dmy(h.tarikh), r => { r.tarikh = h.tarikh! }])
       if (sen && sen !== r.sen) o.push(['Jumlah', rm(r.sen), rm(sen), r => { r.sen = sen }])
-      if (h.jenisMakan && h.jenisMakan !== r.jenisMakan && (h.kategori ?? r.kategori) === 'makan') o.push(['Jenis makan', r.jenisMakan, h.jenisMakan, r => { r.jenisMakan = h.jenisMakan as Resit['jenisMakan'] }])
-      if (h.tempoh && h.tempoh !== r.tempoh && (h.kategori ?? r.kategori) === 'parking') o.push(['Tempoh', r.tempoh, h.tempoh, r => { r.tempoh = h.tempoh! }])
+      if (h.jenisMakan && h.jenisMakan !== r.jenisMakan && r.kategori !== 'hotel' && (h.kategori ?? r.kategori) === 'makan') o.push(['Jenis makan', r.jenisMakan, h.jenisMakan, r => { r.jenisMakan = h.jenisMakan as Resit['jenisMakan'] }])
+      if (h.tempoh && h.tempoh !== r.tempoh && r.kategori !== 'hotel' && (h.kategori ?? r.kategori) === 'parking') o.push(['Tempoh', r.tempoh, h.tempoh, r => { r.tempoh = h.tempoh! }])
       setCad(o); setIzin('')
     } catch (e: any) { mesej(e.message); setIzin(''); setCad(null) } finally { setSibuk(false) }
   }
-  const kurang = !r.kedai.trim() ? 'Isi nama kedai atau lokasi.' : !r.tarikh ? 'Isi tarikh.' : !r.sen ? 'Isi jumlah resit.' : ''
+  const kurang = !r.kedai.trim() ? 'Isi nama kedai atau lokasi.' : !r.tarikh ? 'Isi tarikh.' : r.kategori === 'hotel' && !malam(r) ? 'Isi tarikh daftar keluar, selepas daftar masuk.' : !r.sen ? 'Isi jumlah resit.' : ''
   return <div className="semak-resit"><div className="muka besar">{url.map((u, i) => <img key={u} src={u} alt={`Resit muka ${i + 1}`} />)}</div><div>
     <div className="robot kecil"><img className="px" src={robot} width={54} height={62} alt="" /><div className={'belon ' + (teks === '' ? 'coral' : 'mint')} role="status">{teks === null ? `Membaca resit pada peranti ini… ${Math.round(maju * 100)}%` : teks === '' ? 'Tulisan tak dapat dibaca. Isi sendiri atau ambil semula gambar.' : 'Saya dah isi apa yang saya nampak. Semak dengan gambar, terutama jumlah.'}</div></div>
     {tanpaBukti.length > 0 && <Senarai label="Pautkan kepada" nilai={padan} pilihan={[['', 'Baris baharu'], ...tanpaBukti.map(x => [x.id, `${x.kedai || x.kategori}, ${rm(x.sen)} (tiada bukti)`] as const)]} tukar={pilihPadan} />}

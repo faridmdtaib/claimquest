@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { FileInput, Plus, Trash2 } from 'lucide-react'
 import { guna } from '../konteks'
-import { arahSilap, cadangArahTol, idBaru, jumlah, padanTol, susunTol, type Arah, type Tol } from '../lib/model'
+import { arahSilap, cadangArahTol, hariClaim, idBaru, jumlah, padanTol, susunTol, type Arah, type Tol } from '../lib/model'
 import { bacaTng, bukaPdf, lukisMuka, PerluKata } from '../lib/pdfjs'
 import type { HasilMuka, Transaksi } from '../lib/tng'
 import { keBlob } from '../lib/imej'
@@ -40,7 +40,7 @@ function DialogKunci({ ralat, sibuk, tutup, buka }: { ralat: string; sibuk: bool
   return <Dialog tajuk="PDF berkunci" tutup={tutup}><form className="isi" onSubmit={(e: FormEvent) => { e.preventDefault(); if (k) buka(k) }}><p>Masukkan kata laluan penyata TNG. Ini bukan kata laluan log masuk ClaimQuest.</p><Medan label="Kata laluan PDF" jenis="password" auto="off" nilai={k} tukar={setK} ralat={ralat || undefined} /><button className="btn kuning besar" disabled={sibuk || !k}>{sibuk ? 'Membuka…' : 'Buka penyata'}</button></form></Dialog>
 }
 function DialogPilih({ nama, doc, muka, tutup }: { nama: string; doc: PDFDocumentProxy; muka: HasilMuka[]; tutup: () => void }) {
-  const { t, ubah, tambahFail, mesej, buangFail } = guna(), semua = muka.flatMap(m => m.tx), hari = new Set([t.borang.tarikh, ...t.laluan.map(l => l.tarikh)])
+  const { t, ubah, tambahFail, mesej, buangFail } = guna(), semua = muka.flatMap(m => m.tx), hari = hariClaim(t)
   const sah = (x: Transaksi) => { const y = padanTol({ ...x, plaza: x.keterangan }, t.tol); return y }
   const [pilih, setPilih] = useState(() => new Set(semua.filter(x => x.tol && hari.has(x.tarikh) && !sah(x)?.penyata).map(x => x.baris)))
   // Cadangan sahaja. Pengguna boleh tukar di sini.

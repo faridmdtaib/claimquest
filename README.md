@@ -43,6 +43,7 @@ Tempat boleh dicari dengan alamat atau nama, ditetapkan dengan GPS semasa anda b
 2. **Laluan**: ketik tempat berdaftar untuk Dari dan Ke, kemudian **Pilih laluan di peta**. Ketik garisan laluan yang diguna, atau ketik jalan yang dilalui supaya laluan dikira semula ikut situ. Km dan gambar peta diisi sendiri. Laluan yang kerap boleh disimpan sebagai **laluan biasa**. Atau tekan **Upload screenshot**: tempat dan km dibaca daripada screenshot Google Maps pada peranti, anda sahkan, dan gambar itu jadi bukti peta.
 3. **Tol TNG**: pilih PDF, masukkan kata laluannya, tandakan transaksi untuk tuntutan.
 4. **Resit**: imbas dengan kamera atau pilih gambar/PDF. Semak jumlah yang dibaca; cetakan pudar boleh tersalah baca.
+   Resit hotel (Agoda, Booking.com dan lain-lain): app isi nama hotel, daftar masuk, daftar keluar, bilik dan jumlah RM. Ia masuk ke bahagian ACCOMMODATION, yang dicetak hanya bila ada hotel.
 5. **Eksport PDF**: betulkan apa yang belum lengkap, jana, kemudian **Simpan PDF** atau **Cetak**. Cetak pada A4, skala 100%.
 
 PDF akhir juga disalin ke folder claim dalam Drive setiap kali dijana, dan menggantikan salinan lama.

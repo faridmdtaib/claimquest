@@ -1,4 +1,4 @@
-import type { Arah } from './model'
+import type { Arah, Kategori } from './model'
 
 /** Tapis maklumat peribadi sebelum teks ditunjuk untuk persetujuan dan dihantar. */
 export function tapis(teks: string, sulit: string[] = []): string {
@@ -13,7 +13,7 @@ export function tapis(teks: string, sulit: string[] = []): string {
 }
 export interface CadanganLaluan { dari: string; hentian: string[]; ke: string; arah: Arah; petikan?: string }
 export interface CadanganBorang { tujuan?: string; tarikh?: string; petikanTujuan?: string; laluan: CadanganLaluan[] }
-export interface CadanganResit { kategori?: 'makan' | 'parking'; kedai?: string; tarikh?: string; jumlah?: string; jenisMakan?: string; tempoh?: string }
+export interface CadanganResit { kategori?: Kategori; kedai?: string; tarikh?: string; jumlah?: string; jenisMakan?: string; tempoh?: string }
 
 /** Pembaca laluan mudah tanpa AI: "Dari A singgah B, ke C kemudian D dan balik ikut B". */
 export function laluanTempatan(teks: string): CadanganLaluan[] {

@@ -37,8 +37,10 @@ export const pembeliKosong = (): Pembeli => ({ nama: '', id: '', tin: '', alamat
 export interface EInvoisResit { untuk: Untuk; status: 'belum' | 'diminta' | 'siap'; pautan?: string; noInvois?: string; idKedai?: string; masa?: string; muka: string[]; asal?: string; dalamPdf?: boolean }
 export const failResit = (r: Resit) => [...r.muka.flatMap(m => m.asal ? [m.fail, m.asal] : [m.fail]), ...(r.einvois?.muka ?? []), ...(r.einvois?.asal ? [r.einvois.asal] : [])]
 export interface Muka { fail: string; asal?: string }
+export type Kategori = 'makan' | 'parking' | 'hotel'
+/** Hotel: tarikh = daftar masuk, keluar = daftar keluar, kedai = nama hotel. */
 export interface Resit {
-  id: string; kategori: 'makan' | 'parking'; tarikh: string; kedai: string; jenisMakan: JenisMakan; tempoh: string
+  id: string; kategori: Kategori; keluar?: string; bilik?: number; tarikh: string; kedai: string; jenisMakan: JenisMakan; tempoh: string
   sen: number; pecahan: { nama: string; sen: number }[]; muka: Muka[]; einvois?: EInvoisResit
 }
 export interface Kotak { jenis: 'dompet' | 'baki' | 'tx'; baris?: string; x: number; y: number; w: number; h: number }
@@ -100,18 +102,19 @@ export const senResit = (r: Resit) => r.pecahan.length ? r.pecahan.reduce((a, p)
 const tambah = (a: number[]) => a.reduce((x, y) => x + y, 0)
 export function jumlah(t: Tuntutan) {
   const mileage = tambah(t.laluan.map(l => senLaluan(t, l))), tol = tambah(t.tol.map(x => x.sen))
-  const makan = tambah(t.resit.filter(r => r.kategori === 'makan').map(senResit)), parking = tambah(t.resit.filter(r => r.kategori === 'parking').map(senResit))
-  const subtotal = mileage + tol + makan + parking
-  return { mileage, tol, makan, parking, subtotal, bersih: subtotal - t.bayaranSyarikat, meter: tambah(t.laluan.map(l => l.meter)) }
+  const makan = tambah(t.resit.filter(r => r.kategori === 'makan').map(senResit)), parking = tambah(t.resit.filter(r => r.kategori === 'parking').map(senResit)), hotel = tambah(t.resit.filter(r => r.kategori === 'hotel').map(senResit))
+  const subtotal = mileage + tol + makan + parking + hotel
+  return { mileage, tol, makan, parking, hotel, subtotal, bersih: subtotal - t.bayaranSyarikat, meter: tambah(t.laluan.map(l => l.meter)) }
 }
 
 const ikutMasa = <T extends { tarikh: string }>(a: T[]) => [...a].sort((x, y) => x.tarikh.localeCompare(y.tarikh))
 export interface Baris { tarikh: string; butiran: string; km?: string; arah?: Arah; sen: number }
-export function barisBorang(t: Tuntutan): { mileage: Baris[]; tol: Baris[]; parking: Baris[]; makan: Baris[] } {
+export function barisBorang(t: Tuntutan): { mileage: Baris[]; tol: Baris[]; parking: Baris[]; hotel: Baris[]; makan: Baris[] } {
   return {
     mileage: ikutMasa(t.laluan).map(l => ({ tarikh: l.tarikh, butiran: `${l.dari} - ${l.ke}`, km: `(${km(l.meter)}km)`, arah: l.arah, sen: senLaluan(t, l) })),
     tol: susunTol(t.tol).map(x => ({ tarikh: x.tarikh, butiran: x.plaza, arah: x.arah, sen: x.sen })),
     parking: ikutMasa(t.resit.filter(r => r.kategori === 'parking')).flatMap(r => (r.pecahan.length ? r.pecahan : [{ nama: '', sen: r.sen }]).map(p => ({ tarikh: r.tarikh, butiran: r.kedai + (r.tempoh ? ` (${r.tempoh})` : '') + (p.nama ? ` (${p.nama})` : ''), sen: p.sen }))),
+    hotel: susunHotel(t.resit).map(r => ({ tarikh: r.tarikh, butiran: r.kedai + teksInap(r), sen: senResit(r) })),
     makan: susunMakan(t.resit).flatMap(r => (r.pecahan.length ? r.pecahan : [{ nama: '', sen: r.sen }]).map(p => ({ tarikh: r.tarikh, butiran: `${r.jenisMakan}: ${r.kedai}` + (p.nama ? ` (${p.nama})` : ''), sen: p.sen }))),
   }
 }
@@ -137,6 +140,16 @@ export function arahSilap(t: Tuntutan, s: Tetapan) {
 export function baikiTol(t: Tuntutan): Tuntutan {
   for (const x of t.tol) if (!x.masa) { const p = asingMasa(x.plaza); if (p.masa) { x.plaza = p.nama; x.masa = p.masa } }
   return t
+}
+export const susunHotel = (a: Resit[]) => ikutMasa(a.filter(r => r.kategori === 'hotel'))
+export const malam = (r: Resit) => { const n = (Date.parse(r.keluar ?? '') - Date.parse(r.tarikh)) / 864e5; return n > 0 ? Math.round(n) : 0 }
+/** " (3D2N)" atau " (3D2N, 2 rooms)". */
+export const teksInap = (r: Resit) => { const n = malam(r), a = [...n ? [`${n + 1}D${n}N`] : [], ...(r.bilik ?? 1) > 1 ? [`${r.bilik} rooms`] : []]; return a.length ? ` (${a.join(', ')})` : '' }
+/** Semua hari dalam claim: tarikh perjalanan, laluan, dan setiap hari menginap. */
+export function hariClaim(t: Tuntutan): Set<string> {
+  const h = new Set([t.borang.tarikh, ...t.laluan.map(l => l.tarikh)])
+  for (const r of susunHotel(t.resit)) for (let i = 0, n = Math.min(malam(r), 60); n && i <= n; i++) h.add(new Date(Date.parse(r.tarikh) + i * 864e5).toISOString().slice(0, 10))
+  return h
 }
 export const susunMakan = (a: Resit[]) => a.filter(r => r.kategori === 'makan').sort((x, y) => x.tarikh.localeCompare(y.tarikh) || JENIS_MAKAN.indexOf(x.jenisMakan) - JENIS_MAKAN.indexOf(y.jenisMakan))
 export const tajukLaluan = (l: Laluan) => [l.dari, ...l.hentian, l.ke].join(' - ') + ` (${km(l.meter)}km)`
@@ -173,17 +186,20 @@ export function semak(t: Tuntutan, s?: Tetapan): Isu[] {
     const k = kunciTol(x); if (nampak.has(k)) a(`Tol ${x.plaza} ${x.masa} mungkin berulang.`, 'tol'); nampak.add(k)
   }
   for (const x of t.resit) {
-    const jenis = x.kategori === 'makan' ? 'makan' : 'parking', n = x.kedai || '(tanpa nama)'
+    const jenis = x.kategori, n = x.kedai || '(tanpa nama)'
     if (!x.kedai.trim() || !x.tarikh) r(`Resit ${jenis} ${n} belum lengkap.`, 'resit')
     if (!senResit(x)) r(`Resit ${jenis} ${n} belum ada amaun.`, 'resit')
+    if (x.kategori === 'hotel' && x.tarikh && !malam(x)) r(`Resit hotel ${n}: tarikh daftar keluar mesti selepas daftar masuk.`, 'resit')
     if (!x.muka.length) a(`Resit ${jenis} ${n} ${rm(senResit(x))} belum dilampirkan.`, 'resit', true)
     if (x.pecahan.length && senResit(x) > x.sen) r(`Pecahan ${n} melebihi jumlah resit.`, 'resit')
     else if (x.pecahan.length && senResit(x) < x.sen) a(`Pecahan ${n} kurang ${rm(x.sen - senResit(x))} daripada jumlah resit.`, 'resit')
     const k = [x.kategori, x.tarikh, x.kedai.toLowerCase().trim(), x.sen].join('|'); if (nampak.has(k)) a(`Resit ${n} ${rm(x.sen)} mungkin berulang.`, 'resit'); nampak.add(k)
   }
-  const hari = new Set([b.tarikh, ...t.laluan.map(l => l.tarikh)])
+  const hari = hariClaim(t)
   for (const x of t.tol) if (x.tarikh && !hari.has(x.tarikh)) a(`Tarikh tol ${x.plaza} tak sama dengan tarikh perjalanan.`, 'tol')
-  for (const x of t.resit) if (x.tarikh && !hari.has(x.tarikh)) a(`Tarikh resit ${x.kedai} tak sama dengan tarikh perjalanan.`, 'resit')
+  const trip = [b.tarikh, ...t.laluan.map(l => l.tarikh)].filter(Boolean).sort()
+  for (const x of susunHotel(t.resit)) if (malam(x) && trip.length && (x.tarikh > trip[trip.length - 1] || x.keluar! < trip[0])) a(`Resit hotel ${x.kedai || ''}: tarikh menginap di luar tarikh perjalanan.`, 'resit')
+  for (const x of t.resit) if (x.kategori !== 'hotel' && x.tarikh && !hari.has(x.tarikh)) a(`Tarikh resit ${x.kedai} tak sama dengan tarikh perjalanan.`, 'resit')
   if (t.bayaranSyarikat > jumlah(t).subtotal) r('Bayaran syarikat melebihi subtotal.', 'eksport')
   return o
 }

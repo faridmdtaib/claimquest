@@ -17,6 +17,13 @@ export async function lukisMuka(doc: PDFDocumentProxy, n: number, lebarMaks: num
   await m.render({ canvas: kanvas, canvasContext: kanvas.getContext('2d')!, viewport: v, background: '#fff' }).promise
   return kanvas
 }
+/** Teks asal PDF, disusun ikut baris. Kosong jika halaman itu hanya gambar imbasan. */
+export async function teksMuka(doc: PDFDocumentProxy, n: number): Promise<string> {
+  const m = await doc.getPage(n), v = m.getViewport({ scale: 1 }), l = await lib(), B: { y: number; a: { x: number; s: string }[] }[] = []
+  for (const i of (await m.getTextContent()).items) if ('str' in i && i.str.trim()) { const t = l.Util.transform(v.transform, i.transform), b = B.find(b => Math.abs(b.y - t[5]) < 3); if (b) b.a.push({ x: t[4], s: i.str }); else B.push({ y: t[5], a: [{ x: t[4], s: i.str }] }) }
+  const s = B.sort((a, b) => a.y - b.y).map(b => b.a.sort((p, q) => p.x - q.x).map(x => x.s.trim()).join(' ')).join('\n')
+  return s.length > 40 ? s : ''
+}
 export async function bacaTng(doc: PDFDocumentProxy): Promise<HasilMuka[]> {
   const o: HasilMuka[] = []; let lajur: Lajur | undefined
   for (let n = 1; n <= Math.min(doc.numPages, 40); n++) {

@@ -1,18 +1,18 @@
 import { LineCapStyle, PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
-import { barisBorang, jumlah, senResit, susunMakan, tajukLaluan, type Baris, type Tetapan, type Tuntutan } from './model'
+import { barisBorang, jumlah, malam, senResit, susunHotel, susunMakan, tajukLaluan, type Baris, type Tetapan, type Tuntutan } from './model'
 import { kotakTanda, laluanTanda, tandaSah } from './tanda'
 import { cantik, dmy } from './tarikh'
 import { km, nilai, rm } from './wang'
 
 const A4: [number, number] = [595.28, 841.89], KELABU = rgb(.55, .55, .55), HITAM = rgb(.1, .1, .1), LATAR = rgb(.918, .918, .918)
-export interface Bukti { kunci: string; nama: string; jenis: 'peta' | 'tol' | 'makan' | 'parking' }
+export interface Bukti { kunci: string; nama: string; jenis: 'peta' | 'tol' | 'makan' | 'parking' | 'hotel' }
 
-/** Bukti mengikut turutan borang: peta, tol, makan, parking. Susunan pengguna didahulukan. */
+/** Bukti mengikut turutan borang: peta, tol, makan, parking, hotel. Susunan pengguna didahulukan. */
 export function senaraiBukti(t: Tuntutan): Bukti[] {
   const o: Bukti[] = []
   for (const l of [...t.laluan].sort((a, b) => a.tarikh.localeCompare(b.tarikh))) if (l.peta) o.push({ kunci: 'peta:' + l.id, nama: 'Peta: ' + tajukLaluan(l), jenis: 'peta' })
   for (const p of t.penyata) p.muka.forEach((m, i) => { if (m.kotak.some(k => k.jenis === 'tx' && t.tol.some(x => x.penyata === p.id && x.baris === k.baris))) o.push({ kunci: `tol:${p.id}:${i}`, nama: `Penyata TNG halaman ${i + 1}`, jenis: 'tol' }) })
-  for (const r of [...susunMakan(t.resit), ...t.resit.filter(r => r.kategori === 'parking').sort((a, b) => a.tarikh.localeCompare(b.tarikh))]) {
+  for (const r of [...susunMakan(t.resit), ...t.resit.filter(r => r.kategori === 'parking').sort((a, b) => a.tarikh.localeCompare(b.tarikh)), ...susunHotel(t.resit)]) {
     r.muka.forEach((_, i) => o.push({ kunci: `resit:${r.id}:${i}`, nama: `Resit ${r.kategori}: ${r.kedai}${r.muka.length > 1 ? ` (${i + 1}/${r.muka.length})` : ''}`, jenis: r.kategori }))
     if (r.einvois?.dalamPdf) r.einvois.muka.forEach((_, i, a) => o.push({ kunci: `einvois:${r.id}:${i}`, nama: `E-invoice ${r.kedai}${a.length > 1 ? ` (${i + 1}/${a.length})` : ''}`, jenis: r.kategori }))
   }
@@ -44,14 +44,14 @@ const LEBAR = [9.1, 6.3, 10.7, 7.2, 7.2, 7.2, 8.1, 5.9, 5.9, 5.9, 12.3], KIRI = 
 const X = LEBAR.reduce<number[]>((a, w) => [...a, a[a.length - 1] + w / 85.8 * JUM], [KIRI])
 /** Bilangan baris kumpulan dalam templat: 8-11, 12-16, 17-20, 21-26. LABEL: baris paling kurang untuk label kiri. */
 type Muat = Record<keyof ReturnType<typeof barisBorang>, number>
-const MUAT: Muat = { mileage: 4, tol: 5, parking: 4, makan: 6 }, LABEL: Muat = { mileage: 4, tol: 4, parking: 4, makan: 1 }, PADAT: Muat = { mileage: 7, tol: 10, parking: 6, makan: 11 }
-/** Sekurang-kurangnya satu baris kosong memisahkan mileage, tol, parking dan makan. */
-const JEDA: Muat = { mileage: 1, tol: 1, parking: 1, makan: 0 }
-/** Tambah baris pada kumpulan yang panjang supaya borang kekal satu muka. Muka kedua hanya bila lebih 34 baris. */
+const MUAT: Muat = { mileage: 4, tol: 5, parking: 4, hotel: 3, makan: 6 }, LABEL: Muat = { mileage: 4, tol: 4, parking: 4, hotel: 2, makan: 1 }, PADAT: Muat = { mileage: 8, tol: 12, parking: 6, hotel: 4, makan: 10 }, HAD = 40
+/** Sekurang-kurangnya satu baris kosong memisahkan setiap kumpulan. Hotel tiada dalam templat, jadi ruangnya muncul hanya bila ada hotel. */
+const JEDA: Muat = { mileage: 1, tol: 1, parking: 1, hotel: 1, makan: 0 }
+/** Tambah baris pada kumpulan yang panjang supaya borang kekal satu muka. Muka kedua hanya bila lebih 40 baris. */
 export function susunBorang(g: ReturnType<typeof barisBorang>): { muat: Muat; muka: number; tinggi: number } {
-  const K = Object.keys(MUAT) as (keyof Muat)[], cuba = (m: Muat) => Object.fromEntries(K.map(k => [k, Math.max(m[k], g[k].length + JEDA[k])])) as Muat, bil = (m: Muat) => K.reduce((a, k) => a + m[k], 0)
-  let muat = cuba(MUAT); if (bil(muat) > 34) muat = cuba(LABEL)
-  const muka = bil(muat) > 34 ? Math.max(1, ...K.map(k => Math.ceil(g[k].length / (PADAT[k] - JEDA[k])))) : 1; if (bil(muat) > 34) muat = PADAT
+  const K = Object.keys(MUAT) as (keyof Muat)[], cuba = (m: Muat) => Object.fromEntries(K.map(k => [k, k === 'hotel' && !g.hotel.length ? 0 : Math.max(m[k], g[k].length + JEDA[k])])) as Muat, bil = (m: Muat) => K.reduce((a, k) => a + m[k], 0)
+  let muat = cuba(MUAT); if (bil(muat) > HAD) muat = cuba(LABEL)
+  const lebih = bil(muat) > HAD, muka = lebih ? Math.max(1, ...K.map(k => Math.ceil(g[k].length / (PADAT[k] - JEDA[k])))) : 1; if (lebih) muat = g.hotel.length ? PADAT : { ...PADAT, hotel: 0 }
   return { muat, muka, tinggi: Math.min(17.5, 572 / (bil(muat) + 6)) } // 6 = tiga baris kepala dan tiga baris jumlah
 }
 
@@ -82,7 +82,7 @@ function lukisBorang(doc: PDFDocument, f: F, t: Tuntutan, tanda?: string) {
           tls(2, 3, H, dmy(b.tarikh), { jajar: 'tengah' })
           const L = X[3] + 3, R = X[10], w = b.km ? R - L - 95 : b.arah ? R - L - 34 : R - L - 4
           const s = bersih(b.butiran); let z = 9; while (z > 7 && f.n.widthOfTextAtSize(s, z) > w) z -= .25
-          let l = balut(f.n, s, z, w); if (l.length > 1) { z = Math.min(7, H / 2 - 1.8); l = balut(f.n, s, z, w); while (l.length > 2) l = balut(f.n, s, z -= .25, w) }
+          let l = balut(f.n, s, z, w); if (l.length > 1) { z = Math.min(7, Math.max(5, H / 2 - 1.8)); l = balut(f.n, s, z, w); while (l.length > 2) l = balut(f.n, s, z -= .25, w) }
           l.forEach((q, k) => p.drawText(q, { x: L, y: y - H / 2 - z / 3 + ((l.length - 1) / 2 - k) * (z + .8), size: z, font: f.n, color: HITAM }))
           if (b.km) teks(p, f.n, b.km, R - 92, y - H / 2 - 3, 58, { jajar: 'kanan' })
           if (b.arah) teks(p, f.n, b.arah, R - 26, y - H / 2 - 3, 12, { jajar: 'tengah' })
@@ -92,7 +92,7 @@ function lukisBorang(doc: PDFDocument, f: F, t: Tuntutan, tanda?: string) {
       }
     }
     kumpulan([v.jenis, v.plat, v.model], g.mileage, M.mileage); kumpulan(['TOLL', v.plat, v.model], g.tol, M.tol)
-    kumpulan(['PARKING', v.plat, v.model], g.parking, M.parking); kumpulan(['MEALS'], g.makan, M.makan, JEDA.makan)
+    kumpulan(['PARKING', v.plat, v.model], g.parking, M.parking); if (M.hotel) kumpulan(['ACCOMMODATION'], g.hotel, M.hotel); kumpulan(['MEALS'], g.makan, M.makan, JEDA.makan)
     const akhir = m === n - 1
     const kira = (label: string, s: string) => { kotak(0, 10, H, true); kotak(10, 11, H, true); tls(0, 10, H, label, { tebal: true, jajar: 'kanan' }); if (s) { tls(10, 11, H, 'RM'); tls(10, 11, H, s, { jajar: 'kanan' }) } y -= H }
     if (akhir) {
@@ -140,9 +140,9 @@ export async function binaPdf(t: Tuntutan, s: Tetapan, ambil: Ambil, o: { draf: 
       const r = t.resit.find(x => x.id === id)!, e = r.einvois!; blob = await ambil(e.muka[+n]); tajuk = `E-invoice - ${r.kedai}${e.muka.length > 1 ? ` (${+n + 1}/${e.muka.length})` : ''}`; bawah = [`Supports the receipt dated ${dmy(r.tarikh)}, ${rm(r.sen)}. Not an additional claim.`]
     } else {
       const r = t.resit.find(x => x.id === id)!; blob = await ambil(r.muka[+n].fail)
-      tajuk = r.kategori === 'makan' ? `Meals - ${r.jenisMakan}: ${r.kedai}` : `Parking - ${r.kedai}`
+      tajuk = r.kategori === 'makan' ? `Meals - ${r.jenisMakan}: ${r.kedai}` : `${r.kategori === 'hotel' ? 'Accommodation' : 'Parking'} - ${r.kedai}`
       if (r.muka.length > 1) tajuk += ` (${+n + 1}/${r.muka.length})`
-      bawah = [`Date: ${dmy(r.tarikh)}   |   Claimed: ${rm(senResit(r))}${r.pecahan.some(x => x.nama) ? '   |   ' + r.pecahan.map(x => `${x.nama} ${nilai(x.sen)}`).join(', ') : ''}`]
+      bawah = [`${malam(r) ? `Check-in: ${dmy(r.tarikh)}   |   Check-out: ${dmy(r.keluar!)}   |   ${malam(r)} night(s)` : `Date: ${dmy(r.tarikh)}`}   |   Claimed: ${rm(senResit(r))}${r.pecahan.some(x => x.nama) ? '   |   ' + r.pecahan.map(x => `${x.nama} ${nilai(x.sen)}`).join(', ') : ''}`]
     }
     const g = await benam(doc, blob), datar = g.width > g.height * 1.15, p = doc.addPage(datar ? [A4[1], A4[0]] : A4), [W, H] = [p.getWidth(), p.getHeight()]
     teks(p, f.b, tajuk, 40, H - 46, W - 80, { saiz: 13, min: 7 })
