@@ -182,18 +182,18 @@ import { PDFDocument } from 'pdf-lib'
 import { homografi } from '../src/lib/imej'
 describe('PDF', () => {
   it('halaman sambungan, semua item sekali sahaja, jumlah pada halaman akhir', async () => {
-    const t = contoh(); t.laluan.forEach(l => { delete l.peta }); t.resit.forEach(r => { r.muka = [] }); t.tol = Array.from({ length: 28 }, (_, i) => ({ ...t.tol[0], id: 't' + i, masa: '10:' + String(i).padStart(2, '0'), plaza: `PLAZA${String(i).padStart(2, '0')}`, penyata: undefined }))
+    const t = contoh(); t.laluan.forEach(l => { delete l.peta }); t.resit.forEach(r => { r.muka = [] }); t.tol = Array.from({ length: 27 }, (_, i) => ({ ...t.tol[0], id: 't' + i, masa: '10:' + String(i).padStart(2, '0'), plaza: `PLAZA${String(i).padStart(2, '0')}`, penyata: undefined }))
     t.borang.tujuan = 'panjang → "petikan" 漢字 '.repeat(20)
     expect(susunBorang(barisBorang(t)).muka).toBe(3)
     const u = await binaPdf(t, tetapanKosong(), async () => { throw 0 }, { draf: true }); expect((await PDFDocument.load(u)).getPageCount()).toBe(3)
     const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs'); const d = await getDocument({ data: u }).promise
     let s = ''; for (let i = 1; i <= 3; i++) s += (await (await d.getPage(i)).getTextContent()).items.map((x: any) => x.str).join(' ') + '\f'
-    for (let i = 0; i < 28; i++) expect(s.split(`PLAZA${String(i).padStart(2, '0')}`)).toHaveLength(2)
+    for (let i = 0; i < 27; i++) expect(s.split(`PLAZA${String(i).padStart(2, '0')}`)).toHaveLength(2)
     expect(s.split('Subtotal')).toHaveLength(2); expect(s.split('\f')[2]).toContain('Subtotal'); expect(s).toContain('Page 3 of 3')
   })
   it('tujuh tol kekal satu muka', async () => {
     const t = contoh(), g = barisBorang(t); t.laluan.forEach(l => { delete l.peta }); t.resit.forEach(r => { r.muka = [] }); expect(susunBorang(g)).toMatchObject({ muka: 1, tinggi: 17.5 })
-    for (const n of [7, 12, 20]) { t.tol = Array.from({ length: n }, (_, i) => ({ ...t.tol[0], id: 't' + i, penyata: undefined })); expect(susunBorang(barisBorang(t)).muka).toBe(1); expect((await PDFDocument.load(await binaPdf(t, tetapanKosong(), async () => { throw 0 }, { draf: true }))).getPageCount()).toBe(1) }
+    for (const n of [4, 5, 7, 12, 20]) { t.tol = Array.from({ length: n }, (_, i) => ({ ...t.tol[0], id: 't' + i, penyata: undefined })); const b = susunBorang(barisBorang(t)); expect(b.muka).toBe(1); expect(b.muat.tol).toBeGreaterThan(n); expect((await PDFDocument.load(await binaPdf(t, tetapanKosong(), async () => { throw 0 }, { draf: true }))).getPageCount()).toBe(1) }
   })
   it('balut perkataan panjang', () => { expect(balut({ widthOfTextAtSize: s => s.length }, 'abcdefgh ij', 1, 5)).toEqual(['abcde', 'fgh', 'ij']) })
   it('homografi tepat pada bucu', () => { const p = [{ x: 1, y: 2 }, { x: 9, y: 1 }, { x: 8, y: 9 }, { x: 2, y: 7 }], f = homografi(p); [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], i) => { const [x, y] = f(u, v); expect(x).toBeCloseTo(p[i].x); expect(y).toBeCloseTo(p[i].y) }) })

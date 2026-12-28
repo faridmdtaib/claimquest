@@ -44,12 +44,14 @@ const LEBAR = [9.1, 6.3, 10.7, 7.2, 7.2, 7.2, 8.1, 5.9, 5.9, 5.9, 12.3], KIRI = 
 const X = LEBAR.reduce<number[]>((a, w) => [...a, a[a.length - 1] + w / 85.8 * JUM], [KIRI])
 /** Bilangan baris kumpulan dalam templat: 8-11, 12-16, 17-20, 21-26. LABEL: baris paling kurang untuk label kiri. */
 type Muat = Record<keyof ReturnType<typeof barisBorang>, number>
-const MUAT: Muat = { mileage: 4, tol: 5, parking: 4, makan: 6 }, LABEL: Muat = { mileage: 3, tol: 3, parking: 3, makan: 1 }, PADAT: Muat = { mileage: 7, tol: 10, parking: 6, makan: 11 }
+const MUAT: Muat = { mileage: 4, tol: 5, parking: 4, makan: 6 }, LABEL: Muat = { mileage: 4, tol: 4, parking: 4, makan: 1 }, PADAT: Muat = { mileage: 7, tol: 10, parking: 6, makan: 11 }
+/** Sekurang-kurangnya satu baris kosong memisahkan mileage, tol, parking dan makan. */
+const JEDA: Muat = { mileage: 1, tol: 1, parking: 1, makan: 0 }
 /** Tambah baris pada kumpulan yang panjang supaya borang kekal satu muka. Muka kedua hanya bila lebih 34 baris. */
 export function susunBorang(g: ReturnType<typeof barisBorang>): { muat: Muat; muka: number; tinggi: number } {
-  const K = Object.keys(MUAT) as (keyof Muat)[], cuba = (m: Muat) => Object.fromEntries(K.map(k => [k, Math.max(m[k], g[k].length)])) as Muat, bil = (m: Muat) => K.reduce((a, k) => a + m[k], 0)
+  const K = Object.keys(MUAT) as (keyof Muat)[], cuba = (m: Muat) => Object.fromEntries(K.map(k => [k, Math.max(m[k], g[k].length + JEDA[k])])) as Muat, bil = (m: Muat) => K.reduce((a, k) => a + m[k], 0)
   let muat = cuba(MUAT); if (bil(muat) > 34) muat = cuba(LABEL)
-  const muka = bil(muat) > 34 ? Math.max(1, ...K.map(k => Math.ceil(g[k].length / PADAT[k]))) : 1; if (bil(muat) > 34) muat = PADAT
+  const muka = bil(muat) > 34 ? Math.max(1, ...K.map(k => Math.ceil(g[k].length / (PADAT[k] - JEDA[k])))) : 1; if (bil(muat) > 34) muat = PADAT
   return { muat, muka, tinggi: Math.min(17.5, 572 / (bil(muat) + 6)) } // 6 = tiga baris kepala dan tiga baris jumlah
 }
 
@@ -71,8 +73,8 @@ function lukisBorang(doc: PDFDocument, f: F, t: Tuntutan, tanda?: string) {
     lajur.forEach(([a, b], i) => { kotak(a, b, H); tls(a, b, H, [B.tripHours, B.tripDates, B.hours, B.howSpent][i], { jajar: 'tengah' }) }); y -= H
     const empat = [[0, 2], [2, 3], [3, 10], [10, 11]] as const
     empat.forEach(([a, b], i) => { kotak(a, b, H, true); tls(a, b, H, ['', '/', 'Details', 'Amount'][i], { tebal: true, jajar: 'tengah' }) }); y -= H
-    const kumpulan = (label: string[], a: Baris[], muat: number) => {
-      a = a.slice(m * muat, (m + 1) * muat)
+    const kumpulan = (label: string[], a: Baris[], muat: number, jeda = 1) => {
+      a = a.slice(m * (muat - jeda), (m + 1) * (muat - jeda))
       for (let i = 0; i < muat; i++) {
         empat.forEach(([c, d]) => kotak(c, d, H)); tls(0, 2, H, label[i] ?? '', { tebal: true, jajar: 'tengah' })
         const b = a[i]
@@ -90,7 +92,7 @@ function lukisBorang(doc: PDFDocument, f: F, t: Tuntutan, tanda?: string) {
       }
     }
     kumpulan([v.jenis, v.plat, v.model], g.mileage, M.mileage); kumpulan(['TOLL', v.plat, v.model], g.tol, M.tol)
-    kumpulan(['PARKING', v.plat, v.model], g.parking, M.parking); kumpulan(['MEALS'], g.makan, M.makan)
+    kumpulan(['PARKING', v.plat, v.model], g.parking, M.parking); kumpulan(['MEALS'], g.makan, M.makan, JEDA.makan)
     const akhir = m === n - 1
     const kira = (label: string, s: string) => { kotak(0, 10, H, true); kotak(10, 11, H, true); tls(0, 10, H, label, { tebal: true, jajar: 'kanan' }); if (s) { tls(10, 11, H, 'RM'); tls(10, 11, H, s, { jajar: 'kanan' }) } y -= H }
     if (akhir) {
