@@ -13,6 +13,8 @@ export interface LaluanBiasa { id: string; dari: string; hentian: string[]; ke: 
 export interface Tetapan {
   /** Garisan tandatangan, lihat lib/tanda.ts. */
   tandatangan?: string
+  /** Maklumat pembeli untuk minta e-invoice. Tak pernah dihantar ke AI. */
+  einvois?: { utama: Untuk; individu: Pembeli; syarikat: Pembeli }
   nama: string; idPekerja: string; emel: string; jabatan: string; pelulus: string; kenderaan: Kenderaan; kadar: number; lokasi: Lokasi[]; garaj: Kenderaan[]; laluanBiasa: LaluanBiasa[] }
 export interface Borang {
   nama: string; idPekerja: string; emel: string; jabatan: string; tujuan: string; pelulus: string; tarikh: string
@@ -26,10 +28,17 @@ export interface Laluan {
 export interface Tol { id: string; tarikh: string; masa: string; plaza: string; arah: Arah; sen: number; ref: string; penyata?: string; baris?: string }
 export type JenisMakan = 'Breakfast' | 'Lunch' | 'Tea' | 'Dinner' | 'Supper'
 export const JENIS_MAKAN: JenisMakan[] = ['Breakfast', 'Lunch', 'Tea', 'Dinner', 'Supper']
+export type Untuk = 'individu' | 'syarikat'
+/** id: no. IC (individu) atau BRN (syarikat). */
+export interface Pembeli { nama: string; id: string; tin: string; sst?: string; alamat: string; poskod: string; bandar: string; negeri: string; emel: string; tel: string }
+export const pembeliKosong = (): Pembeli => ({ nama: '', id: '', tin: '', alamat: '', poskod: '', bandar: '', negeri: '', emel: '', tel: '' })
+/** muka: gambar setiap halaman untuk PDF claim. asal: PDF e-invoice asal. */
+export interface EInvoisResit { untuk: Untuk; status: 'belum' | 'diminta' | 'siap'; pautan?: string; noInvois?: string; idKedai?: string; masa?: string; muka: string[]; asal?: string; dalamPdf?: boolean }
+export const failResit = (r: Resit) => [...r.muka.flatMap(m => m.asal ? [m.fail, m.asal] : [m.fail]), ...(r.einvois?.muka ?? []), ...(r.einvois?.asal ? [r.einvois.asal] : [])]
 export interface Muka { fail: string; asal?: string }
 export interface Resit {
   id: string; kategori: 'makan' | 'parking'; tarikh: string; kedai: string; jenisMakan: JenisMakan; tempoh: string
-  sen: number; pecahan: { nama: string; sen: number }[]; muka: Muka[]
+  sen: number; pecahan: { nama: string; sen: number }[]; muka: Muka[]; einvois?: EInvoisResit
 }
 export interface Kotak { jenis: 'dompet' | 'baki' | 'tx'; baris?: string; x: number; y: number; w: number; h: number }
 export interface Penyata { id: string; nama: string; muka: { fail: string; kotak: Kotak[] }[] }

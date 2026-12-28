@@ -5,6 +5,7 @@ import { type JenisLokasi, type Lokasi, type Tetapan } from '../lib/model'
 import { keKadar, teksKadar } from '../lib/wang'
 import { Medan, MedanNombor } from '../ui'
 import { CariTempat } from './Peta'
+import { ProfilEInvois } from './EInvois'
 import { PadTanda } from './Tandatangan'
 import kereta from '../aset/kereta.png'
 
@@ -57,6 +58,7 @@ export function TetapanHal() {
     <div className="kepala"><h1>Profil saya</h1><button className="btn kuning" disabled={sibuk} onClick={hantar}><Save />{sibuk ? 'Menyimpan…' : 'Simpan profil'}</button></div>
     <section className="kad"><h2>Maklumat diri</h2><Diri s={s} U={U} /></section>
     <section className="kad"><h2>Tandatangan saya</h2><p className="lembut">Masuk ke ruang Signature dalam borang PDF.</p><Tanda s={s} U={U} /></section>
+    <section className="kad"><h2>Maklumat e-invoice</h2><p className="lembut">Untuk isi borang e-invoice kedai. Disimpan dalam Apps Script anda, dan tak dihantar ke AI.</p><ProfilEInvois s={s} U={U} /></section>
     <section className="kad"><h2>Kenderaan saya</h2><Garaj s={s} U={U} /></section>
     <section className="kad"><h2>Tempat saya</h2><p className="lembut">Borang guna nama pendek. Google Maps guna alamat atau pin yang anda tetapkan.</p><div className="dua-lokasi"><LokasiUtama s={s} U={U} jenis="rumah" /><LokasiUtama s={s} U={U} jenis="pejabat" /></div><LokasiLain s={s} U={U} /></section>
     {s.laluanBiasa.length > 0 && <section className="kad"><h2>Laluan biasa</h2>{s.laluanBiasa.map(l => <div className="cadangan" key={l.id}><span><b>{[l.dari, ...l.hentian, l.ke].join(' → ')}</b></span><button className="bulat" aria-label={`Buang laluan ${l.dari} ke ${l.ke}`} onClick={() => U(x => { x.laluanBiasa = x.laluanBiasa.filter(y => y.id !== l.id) })}><Trash2 /></button></div>)}</section>}

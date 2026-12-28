@@ -12,7 +12,10 @@ export function senaraiBukti(t: Tuntutan): Bukti[] {
   const o: Bukti[] = []
   for (const l of [...t.laluan].sort((a, b) => a.tarikh.localeCompare(b.tarikh))) if (l.peta) o.push({ kunci: 'peta:' + l.id, nama: 'Peta: ' + tajukLaluan(l), jenis: 'peta' })
   for (const p of t.penyata) p.muka.forEach((m, i) => { if (m.kotak.some(k => k.jenis === 'tx' && t.tol.some(x => x.penyata === p.id && x.baris === k.baris))) o.push({ kunci: `tol:${p.id}:${i}`, nama: `Penyata TNG halaman ${i + 1}`, jenis: 'tol' }) })
-  for (const r of [...susunMakan(t.resit), ...t.resit.filter(r => r.kategori === 'parking').sort((a, b) => a.tarikh.localeCompare(b.tarikh))]) r.muka.forEach((_, i) => o.push({ kunci: `resit:${r.id}:${i}`, nama: `Resit ${r.kategori}: ${r.kedai}${r.muka.length > 1 ? ` (${i + 1}/${r.muka.length})` : ''}`, jenis: r.kategori }))
+  for (const r of [...susunMakan(t.resit), ...t.resit.filter(r => r.kategori === 'parking').sort((a, b) => a.tarikh.localeCompare(b.tarikh))]) {
+    r.muka.forEach((_, i) => o.push({ kunci: `resit:${r.id}:${i}`, nama: `Resit ${r.kategori}: ${r.kedai}${r.muka.length > 1 ? ` (${i + 1}/${r.muka.length})` : ''}`, jenis: r.kategori }))
+    if (r.einvois?.dalamPdf) r.einvois.muka.forEach((_, i, a) => o.push({ kunci: `einvois:${r.id}:${i}`, nama: `E-invoice ${r.kedai}${a.length > 1 ? ` (${i + 1}/${a.length})` : ''}`, jenis: r.kategori }))
+  }
   const n = (b: Bukti) => { const i = t.susunan.indexOf(b.kunci); return i < 0 ? 1e6 : i }
   return o.map((b, i) => ({ b, i })).sort((x, y) => n(x.b) - n(y.b) || x.i - y.i).map(x => x.b)
 }
@@ -124,6 +127,8 @@ export async function binaPdf(t: Tuntutan, s: Tetapan, ambil: Ambil, o: { draf: 
       tajuk = "Toll - Touch 'n Go statement"
       const sini = pilih.filter(x => m.kotak.some(k => k.baris === x.baris)); bawah = [`${sini.length} toll transaction(s) claimed on this page: ${rm(sini.reduce((a, x) => a + x.sen, 0))}`]
       if (m.kotak.some(k => k.jenis === 'dompet' && t.privasi.dompet || k.jenis === 'baki' && t.privasi.baki || k.jenis === 'tx' && t.privasi.lain && !pilih.some(x => x.baris === k.baris))) bawah.push('Grey areas: wallet ID, balance or unrelated transactions hidden by claimant.')
+    } else if (j === 'einvois') {
+      const r = t.resit.find(x => x.id === id)!, e = r.einvois!; blob = await ambil(e.muka[+n]); tajuk = `E-invoice - ${r.kedai}${e.muka.length > 1 ? ` (${+n + 1}/${e.muka.length})` : ''}`; bawah = [`Supports the receipt dated ${dmy(r.tarikh)}, ${rm(r.sen)}. Not an additional claim.`]
     } else {
       const r = t.resit.find(x => x.id === id)!; blob = await ambil(r.muka[+n].fail)
       tajuk = r.kategori === 'makan' ? `Meals - ${r.jenisMakan}: ${r.kedai}` : `Parking - ${r.kedai}`

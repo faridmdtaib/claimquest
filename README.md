@@ -51,6 +51,8 @@ PDF akhir juga disalin ke folder claim dalam Drive setiap kali dijana, dan mengg
 
 **Tandatangan:** lukis sekali semasa daftar atau dalam Profil saya. Ia disimpan dalam Apps Script anda dan masuk ke ruang Signature dalam PDF. Untuk satu claim, ia boleh dimatikan dalam Borang.
 
+**E-invoice:** isi maklumat individu dan syarikat sekali dalam Profil saya. Pada resit, tekan **E-invoice**: app cari link borang daripada QR resit dan baca no. invois pada peranti. Anda salin maklumat satu ketik, atau guna penanda **ClaimQuest isi** untuk mengisi borang kedai. Anda sendiri yang semak dan hantar. E-invoice yang diterima boleh disimpan bersama resit, dan dimasukkan ke PDF claim jika mahu.
+
 ## Kongsi dengan kawan
 
 Laman yang sama boleh diguna oleh sesiapa, tetapi setiap orang perlu backend sendiri: Google Sheet sendiri, `Code.gs` sendiri, ID, kata laluan dan API key DeepSeek sendiri (bahagian 1). Data setiap orang duduk dalam Drive masing-masing. Jangan kongsi Sheet, URL `/exec` atau log masuk anda. Ini hanya berfungsi selagi `VITE_API_URL` tak ditetapkan.

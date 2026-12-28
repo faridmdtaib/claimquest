@@ -6,6 +6,7 @@ import { cariAlamat, isiDariProfil, lengkapTetapan, profilLengkap } from '../src
 import { tekaPeta } from '../src/lib/bacaPeta'
 import { kotakTanda, laluanTanda, tambahGaris, tandaSah } from '../src/lib/tanda'
 import { cariTempat, pecahAlamat } from '../src/lib/cari'
+import { pilihPautan, semakPembeli, tekaInvois } from '../src/lib/einvois'
 import { tekaResit, cariTarikh } from '../src/lib/bacaResit'
 import { laluanTempatan, tapis } from '../src/lib/ai'
 import { bacaMuka, ialahTol, type Sel } from '../src/lib/tng'
@@ -95,6 +96,18 @@ describe('screenshot Google Maps', () => {
     expect(tekaPeta('Rumah\nTambah hentian\nHQ', '18 min (15.1 km)').tempat.map(x => x.teks)).toEqual(['Rumah']) // HQ dua huruf: pengguna isi
     expect(tekaPeta('', '18 min (15.1 km)\n25 min 17,4 km\n20 km').calon).toEqual([15100, 17400]); expect(tekaPeta('', '5 km\n10 km').meter).toBe(0); expect(tekaPeta('', '2 jam 5 min 1,204 km')).toMatchObject({ meter: 1204000, minit: 125 })
   })
+})
+describe('e-invoice', () => {
+  const p = { nama: 'Ali Contoh', id: '900101-01-1234', tin: 'IG 12345678901', alamat: '1, Jalan Rekaan', poskod: '40000', bandar: 'Shah Alam', negeri: 'Selangor', emel: 'ali@contoh.my', tel: '012-3456789' }
+  it('no. invois, ID kedai dan masa', () => {
+    expect(tekaInvois('[Store 1D: 1010978)\nHost: Kiosk2 24/12/2026\n2:59 PM\nTax Invoice #\n330046\nOrder Type: X')).toEqual({ noInvois: '330046', idKedai: '1010978', masa: '14:59' })
+    expect(tekaInvois('TAX INVOICE\nDate: 24/12/2026 07:46:24\nReceipt No: A-00123')).toEqual({ noInvois: 'A-00123', idKedai: '', masa: '07:46' }); expect(tekaInvois('Invoice No: 24/12/2026').noInvois).toBe('')
+    expect(tekaInvois('Store ID: 10 10978]').idKedai).toBe('1010978'); expect(tekaInvois('Store ID: 123 24/12/2026').idKedai).toBe('123'); expect(tekaInvois('(Store ID: 10 9 2').idKedai).toBe('')
+  })
+  it('QR e-invoice didahulukan, bukan kaji selidik', () => {
+    expect(pilihPautan(['https://survey.contoh.my/x', 'https://einvoice.contoh.my/?key=a+b', 'javascript:alert(1)', 'teks'])).toEqual({ utama: 'https://einvoice.contoh.my/?key=a+b', lain: ['https://survey.contoh.my/x'] })
+  })
+  it('semakan pembeli', () => { expect(semakPembeli(p, 'individu')).toEqual([]); expect(semakPembeli({ ...p, id: '123', poskod: '4' }, 'individu')).toEqual(['No. IC (12 angka)', 'Alamat penuh']); expect(semakPembeli(undefined, 'syarikat')).toHaveLength(6) })
 })
 describe('carian tempat', () => {
   const A = 'Syarikat Contoh Sdn Bhd, 9, Jalan Rekaan N 1/N, Seksyen 1, 40000 Shah Alam', T = (alamat: string, lat = 3, lng = 101) => ({ alamat, lat, lng })

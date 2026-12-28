@@ -142,3 +142,8 @@ main#isi { align-content: start }
 .pad-tanda { display: grid; gap: 10px; justify-items: start; max-width: 600px } .pad-tanda > svg { width: 100%; background: #fff; border: var(--garis); border-radius: 12px; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none }
 .tanda-kecil { width: 180px; background: #fff; border: 1.5px solid var(--navy); border-radius: 10px }
 .hasil-cari small { display: block; font-weight: 500 }
+
+.einvois h3 { margin: 6px 0 0 } .einvois .muka img { max-height: 160px }
+.salinan { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)) }
+.salin { display: grid; grid-template-columns: minmax(0, 1fr) 22px; align-items: center; gap: 0 8px; min-height: 52px; padding: 7px 12px; text-align: left; background: var(--putih); border: 1.5px solid var(--navy); border-radius: 12px; cursor: pointer } .salin small { grid-column: 1 } .salin b { grid-column: 1; overflow-wrap: anywhere } .salin svg { grid-column: 2; grid-row: 1 / span 2; width: 20px; height: 20px }
+details ol.catatan li { margin-bottom: 12px }
