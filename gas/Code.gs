@@ -3,7 +3,7 @@
  * Satu akaun pemilik. Data dan resit duduk dalam Google Drive pemilik, tak pernah dikongsi melalui pautan.
  * Rahsia (hash kata laluan, API key DeepSeek) duduk dalam Script Properties, bukan dalam kod atau Sheet.
  */
-var VERSI = "1.3";
+var VERSI = "1.4";
 var TAB = "TUNTUTAN";
 var KEPALA = ["ID", "TARIKH", "TUJUAN", "STATUS", "JUMLAH (RM)", "ARKIB", "VERSI", "KEMAS KINI", "FOLDER"];
 var JAM_SESI = 6, MAKS_GAGAL = 5, MINIT_KUNCI = 15, PUSINGAN = 1500;
@@ -278,12 +278,15 @@ function cariTempat_(p) {
   var nama = "", ll = null;
   if (had === 3000) {
     q = bukaPautan_(q);
+    // Pautan laluan: @lat,lng di dalamnya cuma tengah skrin, bukan tempat.
+    if (/\/maps\/dir\//.test(q) || /[?&](?:saddr|daddr)=/.test(q)) return { tempat: [], jenis: "laluan" };
     var m = /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(q) || /[?&](?:q|query|ll|destination)=(-?\d+\.\d+)(?:,|%2C)\+?(-?\d+\.\d+)/i.exec(q) || /\/maps\/search\/(-?\d+\.\d+),\+?(-?\d+\.\d+)/.exec(q);
     var n = /\/maps\/place\/([^\/@?]+)/.exec(q) || /[?&](?:q|query)=([^&]+)/.exec(q), at = /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(q);
     try { nama = n ? decodeURIComponent(n[1].replace(/\+/g, " ")).slice(0, 200) : ""; } catch (e) { nama = ""; }
     if (m) ll = titik_([m[1], m[2]]); else if (!nama && at) ll = titik_([at[1], at[2]]);
     if (!ll && !nama) throw gagal_("Lokasi tak dijumpai dalam pautan itu. Guna pautan Kongsi bagi satu tempat.");
-    if (!ll) q = nama;
+    // Pautan Kongsi daripada telefon selalunya tiada koordinat. App cari semula mengikut nama dan alamatnya.
+    if (!ll) return { tempat: [], nama: nama };
   } else { var k = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(q); if (k) ll = titik_([k[1], k[2]]); }
   var g = Maps.newGeocoder().setRegion("my").setLanguage("ms"), r;
   try { r = ll ? g.reverseGeocode(ll[0], ll[1]) : g.geocode(q); } catch (e) { console.error("Geocoder: " + e); if (!ll) throw gagal_("Google Maps tak dapat dihubungi. Cuba lagi."); }

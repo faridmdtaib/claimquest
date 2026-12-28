@@ -35,7 +35,7 @@ Pilihan: simpan URL itu sebagai **Settings > Secrets and variables > Actions > V
 
 Lepas log masuk pertama, app akan pandu lima langkah: diri, kenderaan (boleh lebih daripada satu), rumah, pejabat, dan tempat biasa. Setiap langkah disimpan. Semuanya boleh diubah kemudian dalam **Profil saya**. Sahkan kadar sekilometer dengan syarikat.
 
-Tempat boleh dicari dengan alamat atau nama, ditetapkan dengan GPS semasa anda berada di situ, atau dengan menampal pautan **Kongsi** daripada Google Maps. Pin boleh dibetulkan atas peta. Borang mencetak nama pendek sahaja, contohnya Rumah atau HQ.
+Tempat boleh dicari dengan alamat atau nama, ditetapkan dengan GPS semasa anda berada di situ, atau dengan **Tampal link Google Maps** (dalam Google Maps: Kongsi, Salin). Pin boleh dibetulkan atas peta. Borang mencetak nama pendek sahaja, contohnya Rumah atau HQ.
 
 ## Aliran kerja
 

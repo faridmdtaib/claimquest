@@ -19,6 +19,8 @@ export interface Stor {
   failBaca(id: string, fail: string): Promise<Blob>
   failPadam(id: string, fail: string): Promise<void>
   cari(q: string): Promise<TempatGoogle[]>
+  /** Buka pautan Kongsi Google Maps. nama ada bila pautan tiada koordinat. */
+  pautan(u: string): Promise<{ tempat: TempatGoogle[]; nama?: string; jenis?: 'laluan' }>
   petaAsas(pusat: [number, number], zum: number): Promise<Blob>
   jarak(dari: string, hentian: string[], ke: string, lalu?: Lalu[]): Promise<{ semakPada: string; laluan: LaluanGoogle[] }>
   peta(l: LaluanGoogle): Promise<Blob>
@@ -66,6 +68,7 @@ export function storGas(): Stor {
     async failBaca(id, fail) { let b = ingat.get(fail); if (!b) { const j = await panggil('FAIL_BACA', { id, fail }); b = dari64(j.data, j.jenis); ingat.set(fail, b) } return b },
     async failPadam(id, fail) { ingat.delete(fail); await panggil('FAIL_PADAM', { id, fail }) },
     async cari(q) { return (await panggil('CARI', { q })).tempat },
+    pautan: u => panggil('CARI', { q: u }),
     async petaAsas(pusat, zum) { const j = await panggil('PETA_ASAS', { pusat, zum }); return dari64(j.data, j.jenis) },
     jarak: (dari, hentian, ke, lalu = []) => panggil('JARAK', { dari, hentian, ke, lalu }),
     async peta(l) { const j = await panggil('PETA', { garis: l.garis, titik: l.titik }); return dari64(j.data, j.jenis) },
@@ -96,7 +99,7 @@ export async function storDemo(): Promise<Stor> {
     async failSimpan(_, b) { const id = crypto.randomUUID(); await buat('f', 'readwrite', o => o.put(b, id)); return id },
     async failBaca(_, f) { const b = await buat('f', 'readonly', o => o.get(f)); if (!b) throw new RalatStor('Fail tak dijumpai.'); return b },
     async failPadam(_, f) { await buat('f', 'readwrite', o => o.delete(f)) },
-    cari: tiada, petaAsas: tiada, jarak: tiada, peta: tiada,
+    cari: tiada, pautan: tiada, petaAsas: tiada, jarak: tiada, peta: tiada,
     // Simulasi: peraturan mudah pada peranti, bukan DeepSeek
     async ai(mod, teks): Promise<any> {
       if (mod === 'isi') { const m = /(?:tujuan|untuk|sebab)\s*:?\s*([^.\n]+)/i.exec(teks); return { tujuan: m?.[1].trim(), laluan: laluanTempatan(teks) } }

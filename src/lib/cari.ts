@@ -16,11 +16,15 @@ export function pecahAlamat(s: string): { teks: string; alamat: string; jalan: s
 }
 
 /** Geocoder Apps Script kenal alamat tetapi selalunya tidak nama syarikat. Directions kenal kedua-duanya, jadi ia dicuba sekali. */
-export async function cariTempat(stor: Pick<Stor, 'cari' | 'jarak'>, masuk: string): Promise<TempatJumpa[]> {
-  const pautan = /https?:\/\/\S+/i.exec(masuk)?.[0], p = pecahAlamat(masuk)
+export async function cariTempat(stor: Pick<Stor, 'cari' | 'jarak' | 'pautan'>, masuk: string): Promise<TempatJumpa[]> {
+  const pautan = /https?:\/\/\S+/i.exec(masuk)?.[0]; let p = pecahAlamat(masuk)
   if (pautan) {
-    try { const h = await stor.cari(pautan); if (h.length) return h } catch (e) { if (p.teks.length < 3) throw e }
-    if (p.teks.length < 3) throw new Error('Pautan itu tak beri lokasi. Salin alamat tempat itu dari Google Maps, atau pilih sendiri atas peta.')
+    try {
+      const h = await stor.pautan(pautan); if (h.tempat.length) return h.tempat
+      if (h.jenis === 'laluan') throw new Error('Itu link laluan. Buka satu tempat sahaja dalam Google Maps, kemudian tekan Kongsi.')
+      if (h.nama) p = pecahAlamat(h.nama)
+    } catch (e) { if (p.teks.length < 3) throw e }
+    if (p.teks.length < 3) throw new Error('Link itu tak beri lokasi. Salin alamat tempat itu dari Google Maps, atau pilih sendiri atas peta.')
   }
   const tepat = (a: string) => !p.jalan || banding(a).includes(banding(p.jalan)), o: TempatJumpa[] = []
   const tambah = (h: TempatGoogle[]) => { for (const x of h) { const t = tepat(x.alamat), y: TempatJumpa = t ? x : { ...x, alamat: p.teks, anggaran: true, dekat: x.alamat }, i = o.findIndex(z => Math.hypot(z.lat - x.lat, z.lng - x.lng) < .0005); if (i < 0) o.push(y); else if (t && o[i].anggaran) o[i] = y } }

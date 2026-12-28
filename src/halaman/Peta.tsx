@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from 'react'
-import { LocateFixed, MapPin, Minus, Plus, Search, Undo2 } from 'lucide-react'
+import { ClipboardPaste, LocateFixed, MapPin, Minus, Plus, Search, Undo2 } from 'lucide-react'
 import { guna } from '../konteks'
 import { bacaLL, dariDunia, dekat, dunia, muatkan, nyahkod, SAIZ, sisipLalu, teksLL, type LL } from '../lib/geo'
 import { cariAlamat, type Lalu, type Laluan } from '../lib/model'
@@ -49,19 +49,27 @@ export function CariTempat({ tajuk, awal = '', koordinat, siap, tutup }: { tajuk
   const pilih = (t: TempatJumpa) => { setPin(t); setMula({ pusat: [t.lat, t.lng], zum: t.anggaran ? 15 : 16 }); setHasil(null) }
   const sendiri = () => { const d = hasil?.[0], r = bacaLL(tetapan.lokasi.find(l => l.koordinat)?.koordinat); setPin(null); setHasil(null); setRalat(''); setMula(d ? { pusat: [d.lat, d.lng], zum: 14 } : { pusat: r ?? [3.139, 101.687], zum: 11 }) }
   const jalan = async (s: string, f: () => Promise<void>) => { setSibuk(s); setRalat(''); try { await f() } catch (e: any) { setRalat(e.message) } finally { setSibuk('') } }
-  const cari = (e: FormEvent) => { e.preventDefault(); void jalan('Mencari…', async () => { setPin(null); setMula(null); setHasil(null); const h = await cariTempat(stor, q); if (h.length === 1) pilih(h[0]); else setHasil(h) }) }
+  const kotak = useRef<HTMLInputElement>(null)
+  const mulaCari = (q: string) => jalan(/https?:/i.test(q) ? 'Membuka link Google Maps…' : 'Mencari…', async () => { setPin(null); setMula(null); setHasil(null); const h = await cariTempat(stor, q); if (h.length === 1) pilih(h[0]); else setHasil(h) })
+  const cari = (e: FormEvent) => { e.preventDefault(); void mulaCari(q) }
+  const tampal = async () => {
+    let s = ''; try { s = (await navigator.clipboard.readText()).trim() } catch { /* tak dibenarkan: tampal sendiri */ }
+    if (/https?:\/\//i.test(s)) { setQ(s); return mulaCari(s) }
+    setRalat(s ? 'Tiada link dalam salinan anda. Dalam Google Maps: buka tempat itu, Kongsi, Salin.' : 'Tekan lama dalam kotak di bawah dan pilih Tampal.'); kotak.current?.focus()
+  }
   const gps = () => jalan('Mencari lokasi anda…', async () => {
     const p = await new Promise<GeolocationPosition>((ok, x) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(ok, e => x(new Error(e.code === 1 ? 'Akses lokasi ditolak. Benarkan lokasi dalam tetapan pelayar, atau cari alamat.' : 'Lokasi tak dapat dikesan. Cari alamat sebaliknya.')), { enableHighAccuracy: true, timeout: 15000 }) : x(new Error('Pelayar ini tak menyokong lokasi.')))
     const ll: LL = [p.coords.latitude, p.coords.longitude]; pilih((await stor.cari(teksLL(ll)))[0] ?? { alamat: teksLL(ll), lat: ll[0], lng: ll[1] })
   })
   return <Dialog tajuk={tajuk} tutup={tutup}><div className="isi">
     {stor.demo ? <p className="belon coral">Carian Google Maps tak aktif dalam mod demo. Alamat masih boleh ditaip.</p> : <button className="btn biru" disabled={!!sibuk} onClick={gps}><LocateFixed />Saya di sini sekarang (GPS)</button>}
-    <form onSubmit={cari}><div className="medan"><label htmlFor="cari-tempat">Alamat, nama tempat atau pautan Google Maps</label><div className="input"><input id="cari-tempat" value={q} autoComplete="off" onChange={e => setQ(e.target.value)} placeholder="Contoh: No 1, Jalan Contoh, Shah Alam" /></div></div>
+    {!stor.demo && <button className="btn mint" disabled={!!sibuk} onClick={tampal}><ClipboardPaste />Tampal link Google Maps</button>}
+    <form onSubmit={cari}><div className="medan"><label htmlFor="cari-tempat">Alamat, nama tempat atau link Google Maps</label><div className="input"><input ref={kotak} id="cari-tempat" value={q} onPaste={e => { const s = e.clipboardData.getData('text').trim(); if (/https?:\/\//i.test(s) && !stor.demo) { e.preventDefault(); setQ(s); void mulaCari(s) } }} autoComplete="off" onChange={e => setQ(e.target.value)} placeholder="Contoh: No 1, Jalan Contoh, Shah Alam" /></div></div>
       <div className="butang">{!stor.demo && <button className="btn kuning" disabled={!!sibuk || q.trim().length < 3}><Search />Cari</button>}{!pin && <button type="button" className="btn" disabled={!taip} onClick={() => siap({ alamat: taip })}>Guna teks ini sahaja</button>}</div></form>
     {!stor.demo && !mula && !sibuk && <button type="button" className="btn" onClick={sendiri}><MapPin />Pilih sendiri atas peta</button>}
-    {!stor.demo && !mula && !hasil && !sibuk && <p className="lembut">Tak jumpa? Buka tempat itu dalam Google Maps, tekan Kongsi, salin pautan dan tampal di sini.</p>}
+    {!stor.demo && !mula && !hasil && !sibuk && <p className="lembut">Guna link: buka tempat itu dalam Google Maps, tekan Kongsi, Salin, kemudian kembali ke sini.</p>}
     {sibuk && <p role="status">{sibuk}</p>}{ralat && <p className="teks-ralat" role="alert">{ralat}</p>}
-    {hasil && (hasil.length ? <ul className="hasil-cari">{hasil.map((h, i) => <li key={i}><button className="btn" onClick={() => pilih(h)}>{h.anggaran ? <span>{h.dekat}<small>Kawasan sahaja. Anda tetapkan pin.</small></span> : h.alamat}</button></li>)}</ul> : <p>Tiada hasil. Tampal pautan Google Maps, atau pilih sendiri atas peta.</p>)}
+    {hasil && (hasil.length ? <ul className="hasil-cari">{hasil.map((h, i) => <li key={i}><button className="btn" onClick={() => pilih(h)}>{h.anggaran ? <span>{h.dekat}<small>Kawasan sahaja. Anda tetapkan pin.</small></span> : h.alamat}</button></li>)}</ul> : <p>Tiada hasil. Tampal link Google Maps, atau pilih sendiri atas peta.</p>)}
     {mula && <>{pin && <p><b>{pin.alamat || taip || teksLL([pin.lat, pin.lng])}</b></p>}{!pin ? <p className="belon mint">Seret dan zum peta, kemudian ketik tempat yang sebenar.</p> : pin.anggaran ? <p className="belon coral">Google cuma jumpa kawasannya: {pin.dekat}. Zum masuk dan ketik tempat yang sebenar.</p> : <p className="lembut">Pin tak tepat? Ketik tempat yang betul atas peta.</p>}<PetaKetik label="Peta lokasi" awal={mula} penanda={pin && !pin.anggaran ? [[pin.lat, pin.lng]] : []} ketik={p => setPin({ alamat: pin?.alamat || taip, lat: p[0], lng: p[1] })} />
       <button className="btn kuning besar" disabled={!pin || pin.anggaran} onClick={() => pin && siap({ alamat: pin.alamat || taip || teksLL([pin.lat, pin.lng]), koordinat: teksLL([pin.lat, pin.lng]) })}>Guna tempat ini</button></>}
   </div></Dialog>

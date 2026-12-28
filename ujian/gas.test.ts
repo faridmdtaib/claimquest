@@ -72,6 +72,10 @@ describe('peta dan AI', () => {
     expect(g.h('CARI', { q: '3.1, 101.6' }).tempat[0]).toMatchObject({ lat: 3.1, lng: 101.6 })
     g.ctx.UrlFetchApp.fetch = (u: string) => { diminta.push(u); return { getHeaders: () => ({ Location: 'https://www.google.com/maps/place/Klinik+Contoh/@3.0,101.0,17z/data=!3d3.123456!4d101.654321' }) } }
     expect(g.h('CARI', { q: 'https://maps.app.goo.gl/abc' }).tempat[0]).toMatchObject({ lat: 3.123456, lng: 101.654321, alamat: expect.stringContaining('Klinik Contoh') }); expect(diminta).toHaveLength(1)
+    const ke = (Location: string) => { g.ctx.UrlFetchApp.fetch = () => ({ getHeaders: () => ({ Location }) }); return g.h('CARI', { q: 'https://maps.app.goo.gl/abc' }) }
+    expect(ke('https://maps.google.com/?q=Klinik+Contoh,+1+Jalan+Rekaan&ftid=0x1:0x2')).toMatchObject({ tempat: [], nama: 'Klinik Contoh, 1 Jalan Rekaan' }); expect(ke('https://www.google.com/maps/place/Klinik+Contoh/data=!4m2!3m1!1s0x1:0x2')).toMatchObject({ tempat: [], nama: 'Klinik Contoh' })
+    expect(ke('https://www.google.com/maps/dir/A/B/@3.0,101.0,12z')).toMatchObject({ tempat: [], jenis: 'laluan' })
+    g.ctx.UrlFetchApp.fetch = (u: string) => { diminta.push(u); return { getHeaders: () => ({}) } }
     diminta = []; for (const q of ['https://jahat.example/maps', 'http://maps.app.goo.gl/x', 'https://maps.app.goo.gl.jahat.example/x', 'https://google.com/url?q=x']) expect(g.h('CARI', { q }).status).toBe('ralat'); expect(diminta).toEqual([])
     g.ctx.UrlFetchApp.fetch = (u: string) => { diminta.push(u); return { getHeaders: () => ({ Location: 'http://169.254.169.254/' }) } }
     expect(g.h('CARI', { q: 'https://maps.app.goo.gl/abc' }).status).toBe('ralat'); expect(diminta).toHaveLength(1)
