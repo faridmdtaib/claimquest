@@ -227,3 +227,23 @@ describe('hotel', () => {
   })
   it('daftar keluar tak sah ialah ralat', () => { const t = ada(); t.resit.at(-1)!.keluar = t.borang.tarikh; expect(semak(t).some(i => /^Resit hotel .*daftar keluar/.test(i.mesej) && i.tahap === 'ralat')).toBe(true) })
 })
+
+import { bucuSah, kesanBucu, latarRata, susunBucu } from '../src/lib/kesan'
+describe('kesan bucu resit', () => {
+  const W = 300, H = 400, P = [{ x: 70, y: 50 }, { x: 215, y: 70 }, { x: 200, y: 350 }, { x: 55, y: 335 }]
+  const lukis = (meja: number, kertas: number | null) => {
+    let s = 7; const hingar = () => (s = s * 16807 % 2147483647) / 2147483647 * 10 - 5, d = new Uint8ClampedArray(W * H * 4)
+    const dalam = (x: number, y: number) => P.every((a, i) => { const b = P[(i + 1) % 4]; return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) >= 0 })
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = kertas !== null && dalam(x, y), tulis = k && y % 14 < 3 && x > 85 && x < 190 && x % 7 < 5, jalur = k && y > 200 && y < 206, v = (k ? tulis || jalur ? 40 : kertas! : meja) + x * .06 + hingar(), i = (y * W + x) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255 }
+    return d
+  }
+  it('jumpa kertas senget, abaikan tulisan dan jalur hitam', () => {
+    for (const meja of [40, 110, 185]) { const r = kesanBucu(lukis(meja, 225), W, H)!; expect(r).not.toBeNull(); r.bucu.forEach((q, i) => expect(Math.hypot(q.x * W - P[i].x, q.y * H - P[i].y)).toBeLessThan(5)) }
+  })
+  it('tiada kertas: null, bukan tekaan', () => { expect(kesanBucu(lukis(120, null), W, H)).toBeNull() })
+  it('susunan, bentuk bersilang dan latar digital', () => {
+    const q = [{ x: .1, y: .1 }, { x: .9, y: .1 }, { x: .9, y: .9 }, { x: .1, y: .9 }]; expect(susunBucu([q[2], q[0], q[3], q[1]])).toEqual(q)
+    expect(bucuSah(q)).toBe(true); expect(bucuSah([q[2], q[1], q[0], q[3]])).toBe(false)
+    expect(latarRata(new Uint8ClampedArray(W * H * 4).fill(250), W, H)).toBe(true); expect(latarRata(lukis(120, 225), W, H)).toBe(false)
+  })
+})

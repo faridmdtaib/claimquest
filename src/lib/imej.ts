@@ -1,3 +1,4 @@
+import { kesanBucu, latarRata } from './kesan'
 export type Titik = { x: number; y: number } // 0..1
 export type Kontras = 'asal' | 'jelas' | 'hitam putih'
 export const penuh = (i = 0): Titik[] => [{ x: i, y: i }, { x: 1 - i, y: i }, { x: 1 - i, y: 1 - i }, { x: i, y: 1 - i }]
@@ -10,6 +11,14 @@ export async function keKanvas(b: Blob, maks = 2400): Promise<HTMLCanvasElement>
   k.width = Math.round(g.width * s); k.height = Math.round(g.height * s)
   const c = k.getContext('2d')!; c.fillStyle = '#fff'; c.fillRect(0, 0, k.width, k.height); c.drawImage(g, 0, 0, k.width, k.height); g.close()
   return k
+}
+/** Cari bucu kertas dalam gambar atau bingkai kamera. paksa: cuba juga pada gambar digital berlatar rata. */
+export function cariBucu(g: HTMLCanvasElement | HTMLVideoElement, sisi = 480, banyak = 18, paksa = true): Titik[] | null {
+  const W = g instanceof HTMLVideoElement ? g.videoWidth : g.width, H = g instanceof HTMLVideoElement ? g.videoHeight : g.height; if (!W || !H) return null
+  // Kecilkan berperingkat supaya tulisan kecil tak jadi hingar.
+  let z = Math.min(1, sisi * 2 / Math.max(W, H)), a = document.createElement('canvas'); a.width = Math.round(W * z); a.height = Math.round(H * z); a.getContext('2d', { willReadFrequently: true })!.drawImage(g, 0, 0, a.width, a.height)
+  z = Math.min(1, sisi / Math.max(a.width, a.height)); const k = document.createElement('canvas'), w = k.width = Math.round(a.width * z), h = k.height = Math.round(a.height * z), c = k.getContext('2d', { willReadFrequently: true })!; c.drawImage(a, 0, 0, w, h)
+  const d = c.getImageData(0, 0, w, h).data; return !paksa && latarRata(d, w, h) ? null : kesanBucu(d, w, h, banyak)?.bucu ?? null
 }
 export function putar(k: HTMLCanvasElement): HTMLCanvasElement {
   const o = document.createElement('canvas'); o.width = k.height; o.height = k.width
